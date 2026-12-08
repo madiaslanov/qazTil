@@ -186,3 +186,24 @@ CREATE TABLE IF NOT EXISTS tts_cache (
     content_type TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Пройденные уроки. Прохождение «залипает»: курс синхронизируется на месте, и
+-- новые упражнения в старом уроке не должны снимать с него отметку.
+CREATE TABLE IF NOT EXISTS lesson_completions (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lesson_id BIGINT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+    completed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, lesson_id)
+);
+
+-- Перенос: уроки, где у ученика есть ответ на каждое упражнение, считаются
+-- пройденными. Запрос идемпотентный и выполняется до синхронизации курса.
+INSERT INTO lesson_completions (user_id, lesson_id, completed_at)
+SELECT a.user_id, e.lesson_id, max(a.created_at)
+FROM attempts a
+JOIN exercises e ON e.id = a.exercise_id
+GROUP BY a.user_id, e.lesson_id
+HAVING COUNT(DISTINCT a.exercise_id) = (
+    SELECT COUNT(*) FROM exercises x WHERE x.lesson_id = e.lesson_id
+)
+ON CONFLICT (user_id, lesson_id) DO NOTHING;

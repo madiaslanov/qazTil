@@ -17,7 +17,7 @@ func TestAssembleProgressCountsAttempts(t *testing.T) {
 		4: {Correct: true},
 	}
 
-	got := AssembleProgress(units, lessons, exercises, marks)
+	got := AssembleProgress(units, lessons, exercises, marks, nil)
 	if len(got.Lessons) != 3 || !got.Lessons[0].Completed || got.Lessons[0].Correct != 1 || got.Lessons[0].Total != 2 {
 		t.Fatalf("lesson 5 = %+v", got.Lessons[0])
 	}

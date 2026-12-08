@@ -28,9 +28,11 @@ type AttemptMark struct {
 }
 
 // AssembleProgress builds lesson and unit totals from the course outline.
-// A lesson is completed when every exercise has at least one attempt.
-// Correct counts exercises with at least one correct attempt.
-func AssembleProgress(units []Unit, lessons []Lesson, exercises []Exercise, marks map[int64]AttemptMark) CourseProgress {
+// A lesson is completed when every exercise has at least one attempt, or when
+// it was finished once before (done): exercises added to the course later do
+// not take a finished lesson away. Correct counts exercises with at least one
+// correct attempt.
+func AssembleProgress(units []Unit, lessons []Lesson, exercises []Exercise, marks map[int64]AttemptMark, done map[int64]bool) CourseProgress {
 	order := make([]int64, 0, len(lessons))
 	byLesson := make(map[int64]*lessonTally, len(lessons))
 	for _, lesson := range lessons {
@@ -62,7 +64,7 @@ func AssembleProgress(units []Unit, lessons []Lesson, exercises []Exercise, mark
 		tally := byLesson[id]
 		item := LessonProgress{
 			LessonID:  id,
-			Completed: tally.total > 0 && tally.attempted == tally.total,
+			Completed: done[id] || (tally.total > 0 && tally.attempted == tally.total),
 			Correct:   tally.correct,
 			Total:     tally.total,
 		}

@@ -151,11 +151,15 @@ func courseHash() string {
 // SeedCourse keeps the stored course equal to the one written in code.
 //
 // When the fingerprint of the code differs from the one stored (or none is
-// stored, as in a database seeded before fingerprints existed), the course is
-// replaced: situations, units, lessons and exercises are rebuilt, and the
-// attempts that pointed at the old exercises go with them. Users, profiles,
-// XP, lives and streaks stay; lesson progress starts over, because it is
-// derived from those attempts.
+// stored), the course is synced in place rather than rebuilt:
+//   - a situation is matched by slug, its unit by situation;
+//   - a lesson is matched by its position in the unit, an exercise by its
+//     position in the lesson.
+//
+// Matched rows keep their ids and are updated, new ones are inserted, and
+// only rows the code no longer has are deleted. Attempts on kept exercises
+// therefore survive, and lessons already finished stay finished
+// (lesson_completions), even when exercises are added to them.
 //
 // It reports whether anything was written. The work runs in one transaction
 // under an advisory lock, so a failure leaves the old course in place and two
@@ -180,25 +184,27 @@ func SeedCourse(ctx context.Context, db *sql.DB) (bool, error) {
 		return false, nil
 	}
 
-	// Everything of the course hangs off situations with ON DELETE CASCADE.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM situations`); err != nil {
-		return false, err
-	}
+	slugs := make([]string, 0, len(courseStarter))
 	for i, situation := range courseStarter {
-		situationID, err := insertSituation(ctx, tx, situation, i+1)
+		slugs = append(slugs, situation.slug)
+		situationID, err := syncSituation(ctx, tx, situation, i+1)
 		if err != nil {
 			return false, err
 		}
-		if err := insertWords(ctx, tx, situationID, situation.words); err != nil {
+		if err := syncWords(ctx, tx, situationID, situation.words); err != nil {
 			return false, err
 		}
-		unitID, err := insertUnit(ctx, tx, situationID, situation, i+1)
+		unitID, err := syncUnit(ctx, tx, situationID, situation, i+1)
 		if err != nil {
 			return false, err
 		}
-		if err := insertLessons(ctx, tx, unitID, situation.lessons); err != nil {
+		if err := syncLessons(ctx, tx, unitID, situation.lessons); err != nil {
 			return false, err
 		}
+	}
+	// Ситуации, которых больше нет в коде, уходят вместе со своим курсом.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM situations WHERE slug <> ALL($1)`, slugs); err != nil {
+		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO course_meta (key, value) VALUES ('course_hash', $1)
@@ -211,18 +217,29 @@ func SeedCourse(ctx context.Context, db *sql.DB) (bool, error) {
 	return true, nil
 }
 
-func insertSituation(ctx context.Context, tx *sql.Tx, situation courseSituation, position int) (int64, error) {
-	id, err := insertID(ctx, tx, `
+func syncSituation(ctx context.Context, tx *sql.Tx, situation courseSituation, position int) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx, `
 		INSERT INTO situations (slug, title_kk, title_ru, description, position)
-		VALUES ($1, $2, $3, $4, $5)`,
-		situation.slug, situation.titleKK, situation.titleRU, situation.description, position)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (slug) DO UPDATE
+		SET title_kk = EXCLUDED.title_kk,
+		    title_ru = EXCLUDED.title_ru,
+		    description = EXCLUDED.description,
+		    position = EXCLUDED.position
+		RETURNING id`,
+		situation.slug, situation.titleKK, situation.titleRU, situation.description, position).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("seed situation %s: %w", situation.slug, err)
 	}
 	return id, nil
 }
 
-func insertWords(ctx context.Context, tx *sql.Tx, situationID int64, words []courseWord) error {
+// syncWords replaces the word list: nothing points at situation words.
+func syncWords(ctx context.Context, tx *sql.Tx, situationID int64, words []courseWord) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM situation_words WHERE situation_id = $1`, situationID); err != nil {
+		return err
+	}
 	for i, word := range words {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO situation_words (situation_id, kazakh, russian, transcription, position)
@@ -234,45 +251,119 @@ func insertWords(ctx context.Context, tx *sql.Tx, situationID int64, words []cou
 	return nil
 }
 
-func insertUnit(ctx context.Context, tx *sql.Tx, situationID int64, situation courseSituation, position int) (int64, error) {
-	id, err := insertID(ctx, tx, `
-		INSERT INTO units (situation_id, title_kk, title_ru, description, position, level, topic)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		situationID, situation.titleKK, situation.titleRU, situation.description, position,
-		defaulted(situation.level, "A0"), defaulted(situation.topic, "life"))
+func syncUnit(ctx context.Context, tx *sql.Tx, situationID int64, situation courseSituation, position int) (int64, error) {
+	level := defaulted(situation.level, "A0")
+	topic := defaulted(situation.topic, "life")
+	var id int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM units WHERE situation_id = $1 ORDER BY id LIMIT 1`, situationID).Scan(&id)
+	switch {
+	case err == sql.ErrNoRows:
+		id, err = insertID(ctx, tx, `
+			INSERT INTO units (situation_id, title_kk, title_ru, description, position, level, topic)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			situationID, situation.titleKK, situation.titleRU, situation.description, position, level, topic)
+	case err == nil:
+		_, err = tx.ExecContext(ctx, `
+			UPDATE units
+			SET title_kk = $2, title_ru = $3, description = $4, position = $5, level = $6, topic = $7
+			WHERE id = $1`,
+			id, situation.titleKK, situation.titleRU, situation.description, position, level, topic)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("seed unit %s: %w", situation.slug, err)
 	}
 	return id, nil
 }
 
-func insertLessons(ctx context.Context, tx *sql.Tx, unitID int64, lessons []courseLesson) error {
+// existingIDs lists child ids ordered by position: the n-th id is the row the
+// code's n-th item is matched with.
+func existingIDs(ctx context.Context, tx *sql.Tx, query string, parentID int64) ([]int64, error) {
+	rows, err := tx.QueryContext(ctx, query, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func syncLessons(ctx context.Context, tx *sql.Tx, unitID int64, lessons []courseLesson) error {
+	ids, err := existingIDs(ctx, tx, `SELECT id FROM lessons WHERE unit_id = $1 ORDER BY position, id`, unitID)
+	if err != nil {
+		return err
+	}
 	for i, lesson := range lessons {
-		lessonID, err := insertID(ctx, tx, `
-			INSERT INTO lessons (unit_id, title_kk, title_ru, description, position)
-			VALUES ($1, $2, $3, $4, $5)`,
-			unitID, lesson.titleKK, lesson.titleRU, lesson.description, i+1)
+		var lessonID int64
+		if i < len(ids) {
+			lessonID = ids[i]
+			_, err = tx.ExecContext(ctx, `
+				UPDATE lessons SET title_kk = $2, title_ru = $3, description = $4, position = $5
+				WHERE id = $1`,
+				lessonID, lesson.titleKK, lesson.titleRU, lesson.description, i+1)
+		} else {
+			lessonID, err = insertID(ctx, tx, `
+				INSERT INTO lessons (unit_id, title_kk, title_ru, description, position)
+				VALUES ($1, $2, $3, $4, $5)`,
+				unitID, lesson.titleKK, lesson.titleRU, lesson.description, i+1)
+		}
 		if err != nil {
 			return fmt.Errorf("seed lesson %s: %w", lesson.titleKK, err)
 		}
-		for j, exercise := range lesson.exercises {
-			if exercise.options == nil {
-				exercise.options = []string{}
-			}
-			raw, err := json.Marshal(exercise.options)
-			if err != nil {
-				return err
-			}
-			payload, key, err := exercise.payload()
-			if err != nil {
-				return fmt.Errorf("seed exercise %s: %w", exercise.prompt, err)
-			}
-			if _, err := tx.ExecContext(ctx, `
+		if err := syncExercises(ctx, tx, lessonID, lesson.exercises); err != nil {
+			return err
+		}
+	}
+	if len(ids) > len(lessons) {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM lessons WHERE id = ANY($1)`, ids[len(lessons):]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func syncExercises(ctx context.Context, tx *sql.Tx, lessonID int64, exercises []courseExercise) error {
+	ids, err := existingIDs(ctx, tx, `SELECT id FROM exercises WHERE lesson_id = $1 ORDER BY position, id`, lessonID)
+	if err != nil {
+		return err
+	}
+	for j, exercise := range exercises {
+		if exercise.options == nil {
+			exercise.options = []string{}
+		}
+		raw, err := json.Marshal(exercise.options)
+		if err != nil {
+			return err
+		}
+		payload, key, err := exercise.payload()
+		if err != nil {
+			return fmt.Errorf("seed exercise %s: %w", exercise.prompt, err)
+		}
+		if j < len(ids) {
+			_, err = tx.ExecContext(ctx, `
+				UPDATE exercises
+				SET kind = $2, prompt = $3, answer = $4, options_json = $5, position = $6, payload = $7
+				WHERE id = $1`,
+				ids[j], exercise.kind, exercise.prompt, key, string(raw), j+1, payload)
+		} else {
+			_, err = tx.ExecContext(ctx, `
 				INSERT INTO exercises (lesson_id, kind, prompt, answer, options_json, position, payload)
 				VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-				lessonID, exercise.kind, exercise.prompt, key, string(raw), j+1, payload); err != nil {
-				return fmt.Errorf("seed exercise %s: %w", exercise.prompt, err)
-			}
+				lessonID, exercise.kind, exercise.prompt, key, string(raw), j+1, payload)
+		}
+		if err != nil {
+			return fmt.Errorf("seed exercise %s: %w", exercise.prompt, err)
+		}
+	}
+	if len(ids) > len(exercises) {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM exercises WHERE id = ANY($1)`, ids[len(exercises):]); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -84,6 +84,14 @@ func (r *LearnerRepo) Apply(ctx context.Context, userID, exerciseID, lessonID in
 	}
 	if finished {
 		stats = stats.CompleteLesson(now)
+		// Пройденный урок остаётся пройденным, даже если в него потом
+		// добавят упражнения.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO lesson_completions (user_id, lesson_id, completed_at)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (user_id, lesson_id) DO NOTHING`, userID, lessonID, now.UTC()); err != nil {
+			return err
+		}
 	}
 	if err := saveStats(ctx, tx, stats); err != nil {
 		return err

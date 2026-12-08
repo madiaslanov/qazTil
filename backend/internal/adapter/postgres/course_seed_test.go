@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/madiaslanov/qazTil/internal/adapter/postgres"
 	"github.com/madiaslanov/qazTil/internal/domain"
@@ -151,7 +152,8 @@ func TestSeedCourseReplacesOnlyWhenCourseChanged(t *testing.T) {
 		t.Fatalf("ответ пропал без причины: %d", got)
 	}
 
-	// Курс в коде изменился (в базе лежит другой отпечаток): засеваем заново.
+	// Курс в коде изменился (в базе лежит другой отпечаток): синхронизируем
+	// на месте, ответы и прогресс остаются.
 	if _, err := db.ExecContext(ctx, `UPDATE course_meta SET value = 'old' WHERE key = 'course_hash'`); err != nil {
 		t.Fatal(err)
 	}
@@ -161,18 +163,143 @@ func TestSeedCourseReplacesOnlyWhenCourseChanged(t *testing.T) {
 	if got := count(`SELECT COUNT(*) FROM exercises`); got != exercisesBefore {
 		t.Fatalf("упражнений %d, было %d: курс задвоился или потерялся", got, exercisesBefore)
 	}
-	if got := count(`SELECT COUNT(*) FROM attempts`); got != 0 {
-		t.Fatalf("ответы на старые упражнения должны уйти, осталось %d", got)
-	}
-	// Ученик, XP и стрик остаются.
-	if got := count(`SELECT COUNT(*) FROM users`); got != 1 {
-		t.Fatalf("пользователей %d", got)
+	if got := count(`SELECT COUNT(*) FROM attempts`); got != 1 {
+		t.Fatalf("ответ на сохранённое упражнение пропал: %d", got)
 	}
 	if got := count(`SELECT xp FROM learner_stats`); got != 40 {
 		t.Fatalf("xp = %d, ждали 40", got)
 	}
 	if seeded, err := postgres.SeedCourse(ctx, db); err != nil || seeded {
-		t.Fatalf("после пересева отпечаток должен совпасть: seeded=%v err=%v", seeded, err)
+		t.Fatalf("после синхронизации отпечаток должен совпасть: seeded=%v err=%v", seeded, err)
+	}
+}
+
+func TestSeedCourseKeepsFinishedLessonWhenExercisesAreAdded(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	count := func(query string, args ...any) int {
+		t.Helper()
+		var n int
+		if err := db.QueryRowContext(ctx, query, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// Старая версия курса: в первом уроке на упражнение меньше.
+	var lessonID, lastID int64
+	if err := db.QueryRowContext(ctx, `
+		SELECT e.lesson_id, e.id FROM exercises e
+		WHERE e.lesson_id = (SELECT id FROM lessons ORDER BY unit_id, position LIMIT 1)
+		ORDER BY e.position DESC LIMIT 1`).Scan(&lessonID, &lastID); err != nil {
+		t.Fatal(err)
+	}
+	full := count(`SELECT COUNT(*) FROM exercises WHERE lesson_id = $1`, lessonID)
+	if _, err := db.ExecContext(ctx, `DELETE FROM exercises WHERE id = $1`, lastID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ученик проходит урок целиком.
+	var userID int64
+	if err := db.QueryRowContext(ctx, `INSERT INTO users (email, password_hash) VALUES ('done@b.c', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	learner := postgres.NewLearnerRepo(db)
+	rows, err := db.QueryContext(ctx, `SELECT id FROM exercises WHERE lesson_id = $1 ORDER BY position`, lessonID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answered []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		answered = append(answered, id)
+	}
+	rows.Close()
+	for _, id := range answered {
+		if err := learner.Apply(ctx, userID, id, lessonID, true, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	progress := postgres.NewCourseProgressRepo(db)
+	if got, err := progress.Lesson(ctx, userID, lessonID); err != nil || !got.Completed {
+		t.Fatalf("урок не пройден до синхронизации: %+v err=%v", got, err)
+	}
+
+	// В код добавили упражнение: синхронизация возвращает его в урок.
+	if _, err := db.ExecContext(ctx, `UPDATE course_meta SET value = 'old' WHERE key = 'course_hash'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if got := count(`SELECT COUNT(*) FROM exercises WHERE lesson_id = $1`, lessonID); got != full {
+		t.Fatalf("упражнений в уроке %d, ждали %d", got, full)
+	}
+	if got := count(`SELECT COUNT(*) FROM attempts WHERE user_id = $1`, userID); got != len(answered) {
+		t.Fatalf("ответов %d, ждали %d", got, len(answered))
+	}
+	got, err := progress.Lesson(ctx, userID, lessonID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Completed || got.Total != full {
+		t.Fatalf("пройденный урок должен остаться пройденным: %+v", got)
+	}
+	list, err := progress.List(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !list.Lessons[0].Completed {
+		t.Fatalf("путь потерял пройденный урок: %+v", list.Lessons[0])
+	}
+}
+
+func TestSeedCourseDropsRowsMissingFromCode(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var lessonsBefore int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM lessons`).Scan(&lessonsBefore); err != nil {
+		t.Fatal(err)
+	}
+	// Лишний урок и лишняя ситуация, которых в коде нет.
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO lessons (unit_id, title_kk, title_ru, description, position)
+		SELECT id, 'лишний', 'лишний', '', 99 FROM units ORDER BY id LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO situations (slug, title_kk, title_ru, position) VALUES ('gone', 'x', 'x', 99)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE course_meta SET value = 'old' WHERE key = 'course_hash'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var lessons, gone int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM lessons`).Scan(&lessons); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM situations WHERE slug = 'gone'`).Scan(&gone); err != nil {
+		t.Fatal(err)
+	}
+	if lessons != lessonsBefore || gone != 0 {
+		t.Fatalf("lessons=%d (ждали %d), gone=%d", lessons, lessonsBefore, gone)
 	}
 }
 

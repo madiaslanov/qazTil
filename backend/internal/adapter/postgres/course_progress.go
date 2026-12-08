@@ -28,7 +28,29 @@ func (r *CourseProgressRepo) List(ctx context.Context, userID int64) (domain.Cou
 	if err != nil {
 		return domain.CourseProgress{}, err
 	}
-	return domain.AssembleProgress(units, lessons, exercises, marks), nil
+	done, err := r.completed(ctx, userID)
+	if err != nil {
+		return domain.CourseProgress{}, err
+	}
+	return domain.AssembleProgress(units, lessons, exercises, marks, done), nil
+}
+
+// completed lists lessons the learner has finished at least once.
+func (r *CourseProgressRepo) completed(ctx context.Context, userID int64) (map[int64]bool, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT lesson_id FROM lesson_completions WHERE user_id = $1`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
 }
 
 func (r *CourseProgressRepo) units(ctx context.Context) ([]domain.Unit, error) {
@@ -111,8 +133,13 @@ func (r *CourseProgressRepo) exercises(ctx context.Context, userID int64) ([]dom
 // same rule: a lesson counts as done once every exercise has an attempt.
 func (r *CourseProgressRepo) Lesson(ctx context.Context, userID, lessonID int64) (domain.LessonProgress, error) {
 	var total, attempted, correct int
+	var done bool
 	err := r.db.QueryRowContext(ctx, `
-		SELECT COUNT(*),
+		SELECT EXISTS (
+				SELECT 1 FROM lesson_completions c
+				WHERE c.user_id = $2 AND c.lesson_id = $1
+			),
+			COUNT(*),
 			COUNT(*) FILTER (WHERE EXISTS (
 				SELECT 1 FROM attempts a
 				WHERE a.exercise_id = e.id AND a.user_id = $2
@@ -122,13 +149,13 @@ func (r *CourseProgressRepo) Lesson(ctx context.Context, userID, lessonID int64)
 				WHERE a.exercise_id = e.id AND a.user_id = $2 AND a.correct
 			))
 		FROM exercises e
-		WHERE e.lesson_id = $1`, lessonID, userID).Scan(&total, &attempted, &correct)
+		WHERE e.lesson_id = $1`, lessonID, userID).Scan(&done, &total, &attempted, &correct)
 	if err != nil {
 		return domain.LessonProgress{}, err
 	}
 	return domain.LessonProgress{
 		LessonID:  lessonID,
-		Completed: total > 0 && attempted == total,
+		Completed: done || (total > 0 && attempted == total),
 		Correct:   correct,
 		Total:     total,
 	}, nil
