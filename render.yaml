@@ -22,3 +22,6 @@ services:
         value: https://qaz-til.vercel.app,http://localhost:3000
       - key: JWT_SECRET
         generateValue: true
+      # Yandex SpeechKit, ключ сервисного аккаунта. Без него /tts отвечает 503.
+      - key: YANDEX_TTS_API_KEY
+        sync: false

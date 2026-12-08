@@ -78,6 +78,7 @@ func toProfile(profile domain.Profile) ProfileResponse {
 		LastLessonOn: stats.LastLessonOn,
 		Onboarded:    profile.Prefs.Onboarded,
 		Timezone:     profile.Prefs.Timezone,
+		Voice:        string(profile.Prefs.Voice),
 		Today:        stats.Today,
 	}
 }
@@ -106,6 +107,10 @@ func toProfileUpdate(req ProfileUpdateRequest) usecase.ProfileUpdate {
 	if req.Motivation != nil {
 		motivation := domain.Motivation(*req.Motivation)
 		patch.Motivation = &motivation
+	}
+	if req.Voice != nil {
+		voice := domain.Voice(*req.Voice)
+		patch.Voice = &voice
 	}
 	return patch
 }

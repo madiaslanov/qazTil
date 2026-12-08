@@ -15,7 +15,9 @@ import (
 	httpapi "github.com/madiaslanov/qazTil/internal/adapter/http"
 	"github.com/madiaslanov/qazTil/internal/adapter/postgres"
 	"github.com/madiaslanov/qazTil/internal/adapter/security"
+	"github.com/madiaslanov/qazTil/internal/adapter/yandex"
 	appconfig "github.com/madiaslanov/qazTil/internal/config"
+	"github.com/madiaslanov/qazTil/internal/domain"
 	"github.com/madiaslanov/qazTil/internal/usecase"
 )
 
@@ -92,6 +94,15 @@ func main() {
 	tokens := security.NewJWTIssuer(cfg.jwtSecret, cfg.jwtTTL)
 	hasher := security.NewBcryptHasher(cfg.bcryptCost)
 
+	// Без ключа сервер стартует, а /tts отвечает 503: озвучка не обязательна.
+	var synth *yandex.TTS
+	if key := os.Getenv("YANDEX_TTS_API_KEY"); key != "" {
+		synth = yandex.NewTTS(key, os.Getenv("YANDEX_FOLDER_ID"))
+	} else {
+		log.Print("YANDEX_TTS_API_KEY is empty; speech is disabled")
+	}
+	speech := usecase.NewSpeechService(speechSynth(synth), postgres.NewSpeechCache(db), profiles)
+
 	api := httpapi.NewAPI(
 		usecase.NewCategoryService(categories),
 		usecase.NewWordService(categories, words),
@@ -103,6 +114,7 @@ func main() {
 		usecase.NewAttemptService(course, learner, courseProgress),
 		usecase.NewAuthService(users, profiles, hasher, tokens),
 		usecase.NewProfileService(users, profiles, learner),
+		speech,
 		tokens,
 		cfg.webDir,
 		cfg.origins,
@@ -139,6 +151,14 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+}
+
+// speechSynth keeps a nil *yandex.TTS from becoming a non-nil interface.
+func speechSynth(t *yandex.TTS) domain.SpeechSynthesizer {
+	if t == nil {
+		return nil
+	}
+	return t
 }
 
 // minSecretLen keeps a throwaway JWT_SECRET out of a deployed service.

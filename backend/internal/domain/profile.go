@@ -34,6 +34,8 @@ type ProfilePrefs struct {
 	Motivation Motivation
 	// Timezone is the IANA zone the learner's day is measured in.
 	Timezone string
+	// Voice reads Kazakh phrases aloud; the learner picks it in settings.
+	Voice Voice
 	// Onboarded is false while the prefs are only the defaults: the learner
 	// has not chosen a level, a goal or a motivation yet.
 	Onboarded bool
@@ -56,6 +58,7 @@ func DefaultProfilePrefs() ProfilePrefs {
 		Level:      LevelA0,
 		Motivation: MotivationLife,
 		Timezone:   DefaultTimezone,
+		Voice:      DefaultVoice,
 		// Onboarded stays false: these are the values a learner gets before
 		// they have chosen anything.
 	}
@@ -78,7 +81,7 @@ func (p ProfilePrefs) Valid() bool {
 	default:
 		return false
 	}
-	return true
+	return p.Voice == "" || p.Voice.Valid()
 }
 
 // Profile is the learner as shown on /profile: identity, prefs and stats.
