@@ -286,6 +286,7 @@ export function ReviewSession() {
           speak={speak}
           byWords={exercise.kind !== "translate"}
           isLast={index + 1 >= cards.length}
+          finishLabel="Закончить повторение"
           canRetry={false}
           onNext={next}
           onRetry={next}

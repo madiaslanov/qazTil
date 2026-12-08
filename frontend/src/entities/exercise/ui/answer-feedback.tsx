@@ -85,6 +85,7 @@ export function AnswerFeedback({
   speak,
   byWords,
   isLast,
+  finishLabel = "Завершить урок",
   canRetry = true,
   onNext,
   onRetry,
@@ -98,6 +99,8 @@ export function AnswerFeedback({
   /** Плитки сравниваются по словам, введённый текст — по буквам. */
   byWords: boolean;
   isLast: boolean;
+  /** Подпись последней кнопки: урок или повторение. */
+  finishLabel?: string;
   /** Повтор недоступен, когда на этом ответе кончились жизни. */
   canRetry?: boolean;
   onNext: () => void;
@@ -192,7 +195,7 @@ export function AnswerFeedback({
       </div>
 
       {verdict !== "wrong" ? (
-        <Button onClick={onNext}>{isLast ? "Завершить урок" : "Продолжить"}</Button>
+        <Button onClick={onNext}>{isLast ? finishLabel : "Продолжить"}</Button>
       ) : !canRetry ? (
         <Button onClick={onNext}>Продолжить</Button>
       ) : (
