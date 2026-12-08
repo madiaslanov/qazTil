@@ -29,6 +29,7 @@ type API struct {
 	auth       *usecase.AuthService
 	profile    *usecase.ProfileService
 	speech     *usecase.SpeechService
+	review     *usecase.ReviewService
 	tokens     domain.TokenIssuer
 	webDir     string
 	origins    []string
@@ -46,6 +47,7 @@ func NewAPI(
 	auth *usecase.AuthService,
 	profile *usecase.ProfileService,
 	speech *usecase.SpeechService,
+	review *usecase.ReviewService,
 	tokens domain.TokenIssuer,
 	webDir string,
 	origins []string,
@@ -62,6 +64,7 @@ func NewAPI(
 		auth:       auth,
 		profile:    profile,
 		speech:     speech,
+		review:     review,
 		tokens:     tokens,
 		webDir:     webDir,
 		origins:    origins,
@@ -119,6 +122,12 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		r.With(api.RequireUser).Get("/me/profile", api.GetProfile)
 		r.With(api.RequireUser).Put("/me/profile", api.UpdateProfile)
 		r.With(api.RequireUser).Get("/tts", api.Speak)
+		r.With(api.RequireUser).Post("/me/lives/earn", api.EarnLife)
+
+		r.With(api.RequireUser).Get("/review/due", api.ReviewDue)
+		r.With(api.RequireUser).Post("/review/answers", api.AnswerReview)
+		r.With(api.RequireUser).Post("/review/words", api.AddReviewWord)
+		r.With(api.RequireUser).Get("/review/words", api.ReviewWordStatuses)
 
 		r.Get("/situations", api.ListSituations)
 		r.Get("/situations/{id}", api.GetSituation)

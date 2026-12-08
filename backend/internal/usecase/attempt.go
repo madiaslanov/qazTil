@@ -12,7 +12,14 @@ type AttemptService struct {
 	course   domain.CourseRepository
 	stats    domain.LearnerStatsRepository
 	progress domain.CourseProgressRepository
+	reviews  domain.ReviewRepository
 	now      func() time.Time
+}
+
+// WithReview sends answers that were not right to spaced repetition.
+func (s *AttemptService) WithReview(reviews domain.ReviewRepository) *AttemptService {
+	s.reviews = reviews
+	return s
 }
 
 func NewAttemptService(
@@ -87,6 +94,9 @@ func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, a
 	}
 	after, err := s.stats.Current(ctx, userID, s.now())
 	if err != nil {
+		return AttemptResult{}, err
+	}
+	if err := trackForReview(ctx, s.reviews, userID, exercise.ID, judgement.Verdict, s.now()); err != nil {
 		return AttemptResult{}, err
 	}
 	result := AttemptResult{

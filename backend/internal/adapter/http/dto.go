@@ -360,3 +360,64 @@ type DiffPartResponse struct {
 	Op   string `json:"op" example:"missing" enums:"same,missing,extra"`
 	Text string `json:"text" example:"қ"`
 } // @name DiffPart
+
+// PracticeResponse is the learner's review practice since the last earned life.
+type PracticeResponse struct {
+	Correct     int  `json:"correct" example:"7"`
+	Total       int  `json:"total" example:"9"`
+	Needed      int  `json:"needed" example:"8"`
+	Window      int  `json:"window" example:"10"`
+	CanEarnLife bool `json:"can_earn_life" example:"false"`
+} // @name Practice
+
+type ReviewCardResponse struct {
+	ItemID int64 `json:"item_id" example:"12"`
+	// Source: mistake and near come from lessons, word from the dictionary.
+	Source string `json:"source" example:"mistake" enums:"mistake,near,word"`
+	Box    int    `json:"box" example:"1"`
+	// Exercise is shown like a lesson exercise and answered at /review/answers.
+	Exercise ExerciseResponse `json:"exercise"`
+} // @name ReviewCard
+
+type ReviewDueResponse struct {
+	// DueCount is everything due now, more than one session may hold.
+	DueCount int                  `json:"due_count" example:"14"`
+	Cards    []ReviewCardResponse `json:"cards"`
+	Practice PracticeResponse     `json:"practice"`
+} // @name ReviewDue
+
+type ReviewAnswerRequest struct {
+	ItemID   int64       `json:"item_id" example:"12"`
+	Answer   string      `json:"answer,omitempty"`
+	OptionID string      `json:"option_id,omitempty" example:"w3"`
+	Pairs    [][2]string `json:"pairs,omitempty"`
+	TileIDs  []string    `json:"tile_ids,omitempty"`
+} // @name ReviewAnswerRequest
+
+type ReviewAnswerResponse struct {
+	Correct  bool               `json:"correct" example:"true"`
+	Verdict  string             `json:"verdict" example:"correct" enums:"correct,near,wrong"`
+	Expected string             `json:"expected" example:"Рақмет"`
+	Diff     []DiffPartResponse `json:"diff"`
+	// Box and DueAt are where the card went after this answer.
+	Box      int              `json:"box" example:"2"`
+	DueAt    time.Time        `json:"due_at"`
+	Practice PracticeResponse `json:"practice"`
+} // @name ReviewAnswer
+
+type ReviewWordRequest struct {
+	WordID int64 `json:"word_id" example:"3"`
+} // @name ReviewWordRequest
+
+type ReviewItemResponse struct {
+	ItemID int64     `json:"item_id" example:"12"`
+	WordID int64     `json:"word_id" example:"3"`
+	Box    int       `json:"box" example:"1"`
+	Status string    `json:"status" example:"learning" enums:"learning,known"`
+	DueAt  time.Time `json:"due_at"`
+} // @name ReviewItem
+
+type WordStatusResponse struct {
+	WordID int64  `json:"word_id" example:"3"`
+	Status string `json:"status" example:"learning" enums:"learning,known"`
+} // @name WordStatus

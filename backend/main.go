@@ -101,6 +101,7 @@ func main() {
 	} else {
 		log.Print("YANDEX_TTS_API_KEY is empty; speech is disabled")
 	}
+	reviews := postgres.NewReviewRepo(db)
 	speech := usecase.NewSpeechService(speechSynth(synth), postgres.NewSpeechCache(db), profiles)
 
 	api := httpapi.NewAPI(
@@ -111,10 +112,11 @@ func main() {
 		usecase.NewSituationService(situations),
 		usecase.NewCourseService(course),
 		usecase.NewPathService(course, courseProgress, learner),
-		usecase.NewAttemptService(course, learner, courseProgress),
+		usecase.NewAttemptService(course, learner, courseProgress).WithReview(reviews),
 		usecase.NewAuthService(users, profiles, hasher, tokens),
 		usecase.NewProfileService(users, profiles, learner),
 		speech,
+		usecase.NewReviewService(reviews, course, words),
 		tokens,
 		cfg.webDir,
 		cfg.origins,
