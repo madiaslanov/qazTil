@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -26,6 +26,14 @@ export function DashboardPage() {
     unit: PathUnit;
   } | null>(null);
   const [noLivesOpen, setNoLivesOpen] = useState(false);
+  /** Тост вместо title=: на тачскрине подсказку при наведении не увидеть. */
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   function select(lesson: PathLesson, unit: PathUnit) {
     if (!livesPending && lives === 0) setNoLivesOpen(true);
@@ -63,10 +71,23 @@ export function DashboardPage() {
             <StateNote text="Уроков пока нет" />
           )}
           {path.data && path.data.units.length > 0 && (
-            <SkillTree units={path.data.units} onSelect={select} />
+            <SkillTree
+              units={path.data.units}
+              onSelect={select}
+              onLocked={() => setToast("Урок закрыт: сначала пройди предыдущий")}
+            />
           )}
         </div>
       </div>
+
+      {toast && (
+        <p
+          role="status"
+          className="fixed inset-x-0 bottom-28 z-30 mx-auto w-fit max-w-[calc(100%-48px)] rounded-control bg-primary px-4 py-3 text-body-sm font-semibold text-primary-foreground shadow-float animate-pop-in"
+        >
+          {toast}
+        </p>
+      )}
 
       <LessonPreview selected={preview} onClose={() => setPreview(null)} />
       <NoLivesDialog open={noLivesOpen} onClose={() => setNoLivesOpen(false)} />

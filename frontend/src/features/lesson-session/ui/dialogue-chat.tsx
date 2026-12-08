@@ -3,7 +3,9 @@ import { Lightbulb } from "lucide-react";
 
 import type { DialogueExercise } from "@/entities/exercise";
 import { cn } from "@/shared/lib/cn";
+import { playSpeech } from "@/shared/lib/speech";
 import { capitalize } from "@/shared/lib/text";
+import { SpeakButton } from "@/shared/ui";
 
 import type { DialogueTurn } from "../model/use-lesson-session";
 
@@ -13,12 +15,15 @@ function Bubble({
   hint,
   mine,
   dim,
+  speak,
 }: {
   speaker: string;
   line: string;
   hint?: string;
   mine?: boolean;
   dim?: boolean;
+  /** Показать 🔊 у реплики собеседника. */
+  speak?: boolean;
 }) {
   return (
     <div
@@ -38,9 +43,12 @@ function Bubble({
       >
         {speaker}
       </span>
-      <p lang="kk" className="text-lead">
-        {line}
-      </p>
+      <div className="flex items-center gap-1">
+        <p lang="kk" className="text-lead">
+          {line}
+        </p>
+        {speak && <SpeakButton text={line} className="-my-2 -mr-2" />}
+      </div>
       {hint && <p className="text-caption text-muted">{hint}</p>}
     </div>
   );
@@ -53,11 +61,18 @@ function Bubble({
 export function DialogueChat({
   turns,
   step,
+  autoplay = false,
 }: {
   turns: DialogueTurn[];
   step: DialogueExercise;
+  /** Реплика собеседника звучит сама (настройка «Автопроигрывание»). */
+  autoplay?: boolean;
 }) {
   const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (autoplay) void playSpeech(step.prompt).catch(() => {});
+  }, [autoplay, step.prompt]);
 
   // Новая реплика подтягивает ленту вниз, чтобы её было видно.
   useEffect(() => {
@@ -69,10 +84,10 @@ export function DialogueChat({
       {turns.map((turn, index) => (
         <div key={index} className="flex flex-col gap-3">
           <Bubble speaker={turn.speaker} line={turn.line} dim />
-          <Bubble speaker="Вы" line={capitalize(turn.reply)} mine />
+          <Bubble speaker="Ты" line={capitalize(turn.reply)} mine />
         </div>
       ))}
-      <Bubble speaker={step.speaker} line={step.prompt} hint={step.hint} />
+      <Bubble speaker={step.speaker} line={step.prompt} hint={step.hint} speak />
       <div ref={end} />
     </div>
   );

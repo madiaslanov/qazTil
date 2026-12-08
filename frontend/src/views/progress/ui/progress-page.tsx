@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, CircleCheck, Lock, Play } from "lucide-react";
+import { ChevronDown, CircleCheck, Lock, Play, Sparkles } from "lucide-react";
 
 import {
   pathQueries,
@@ -22,12 +22,14 @@ const stateIcons = {
   completed: CircleCheck,
   current: Play,
   locked: Lock,
+  open: Sparkles,
 } as const;
 
 const stateLabels: Record<LessonState, string> = {
   completed: "Пройден",
   current: "Идёт сейчас",
   locked: "Закрыт",
+  open: "По желанию",
 };
 
 function percentOf(done: number, total: number) {

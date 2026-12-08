@@ -20,10 +20,12 @@ function bannerState(unit: PathUnit): UnitBannerState {
   return "open";
 }
 
-/** Куда ведёт стрелка модуля: текущий урок, а у пройденного — первый. */
+/** Куда ведёт стрелка модуля: текущий урок, затем непройденный, иначе первый. */
 function entryLesson(unit: PathUnit): PathLesson | undefined {
   return (
-    unit.lessons.find((lesson) => lesson.state === "current") ?? unit.lessons[0]
+    unit.lessons.find((lesson) => lesson.state === "current") ??
+    unit.lessons.find((lesson) => lesson.state === "open") ??
+    unit.lessons[0]
   );
 }
 
@@ -34,9 +36,11 @@ function entryLesson(unit: PathUnit): PathLesson | undefined {
 export function SkillTree({
   units,
   onSelect,
+  onLocked,
 }: {
   units: PathUnit[];
   onSelect: (lesson: PathLesson, unit: PathUnit) => void;
+  onLocked?: () => void;
 }) {
   let nodeIndex = 0;
 
@@ -64,6 +68,7 @@ export function SkillTree({
                   label={lesson.title_ru}
                   state={lesson.state}
                   onSelect={() => onSelect(lesson, unit)}
+                  onLocked={onLocked}
                 />
               </li>
             );

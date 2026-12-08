@@ -1,5 +1,6 @@
 /** Состояние считает сервер, выводить его из порядка на клиенте не нужно. */
-export type LessonState = "completed" | "current" | "locked";
+/** open — необязательный урок вводного модуля: доступен и не держит путь. */
+export type LessonState = "completed" | "current" | "locked" | "open";
 
 export type PathLesson = {
   id: number;
@@ -19,6 +20,8 @@ export type PathUnit = {
   description: string;
   position: number;
   lesson_count: number;
+  /** Вводный модуль: буквы и приветствия. */
+  intro: boolean;
   lessons: PathLesson[];
 };
 

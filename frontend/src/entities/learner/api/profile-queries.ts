@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { request } from "@/shared/api";
 
-import type { DailyGoal, Level, Motivation, Voice } from "../model/types";
+import type { DailyGoal, Level, Motivation, SpeechRate, Voice } from "../model/types";
 
 /** Прогресс против дневной цели, посчитанный в часовом поясе ученика. */
 export type DailyProgress = {
@@ -36,6 +36,11 @@ export type Profile = {
   timezone: string;
   /** Голос озвучки, выбирается в профиле. */
   voice: Voice;
+  speech_rate: SpeechRate;
+  /** Фраза задания звучит сама, когда оно открывается. */
+  autoplay: boolean;
+  /** Короткие сигналы «верно» и «ошибка». */
+  ui_sounds: boolean;
   today: DailyProgress;
 };
 
@@ -45,6 +50,9 @@ export type ProfileUpdate = {
   level?: Level;
   motivation?: Motivation;
   voice?: Voice;
+  speech_rate?: SpeechRate;
+  autoplay?: boolean;
+  ui_sounds?: boolean;
 };
 
 export const profileQueries = {
@@ -56,6 +64,8 @@ export const profileQueries = {
 };
 
 export const profileApi = {
+  /** Жизнь за практику: 8 из 10 верных в повторении, не чаще раза в 30 минут. */
+  earnLife: () => request<{ lives: number }>("/me/lives/earn", { method: "POST" }),
   update: (patch: ProfileUpdate) =>
     request<Profile>("/me/profile", {
       method: "PUT",
