@@ -329,3 +329,48 @@ func TestSeedCourseUpgradesDatabaseWithoutFingerprint(t *testing.T) {
 		t.Fatalf("ситуация кафе должна быть одна: n=%d err=%v", n, err)
 	}
 }
+
+func TestSeedCourseKeepsAnswersWhenLessonIsInsertedBefore(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	// Старая версия курса: в вводном модуле ещё нет урока «Тағы әріптер».
+	if _, err := db.ExecContext(ctx, `DELETE FROM lessons WHERE title_kk = 'Тағы әріптер'`); err != nil {
+		t.Fatal(err)
+	}
+	var userID, exerciseID int64
+	if err := db.QueryRowContext(ctx, `INSERT INTO users (email, password_hash) VALUES ('ins@b.c', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `
+		SELECT e.id FROM exercises e JOIN lessons l ON l.id = e.lesson_id
+		WHERE l.title_kk = 'Сәлемдесу' ORDER BY e.position LIMIT 1`).Scan(&exerciseID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO attempts (user_id, exercise_id, correct, created_at) VALUES ($1, $2, true, now())`, userID, exerciseID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.ExecContext(ctx, `UPDATE course_meta SET value = 'old' WHERE key = 'course_hash'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var title string
+	if err := db.QueryRowContext(ctx, `
+		SELECT l.title_kk FROM attempts a
+		JOIN exercises e ON e.id = a.exercise_id
+		JOIN lessons l ON l.id = e.lesson_id
+		WHERE a.user_id = $1`, userID).Scan(&title); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Сәлемдесу" {
+		t.Fatalf("ответ уехал в урок %q", title)
+	}
+}

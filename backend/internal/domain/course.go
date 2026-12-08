@@ -37,9 +37,26 @@ type Unit struct {
 	Description string
 	Position    int
 	LessonCount int
-	// Intro marks the starting module (letters and greetings). It is optional
-	// for learners who know some Kazakh or have already moved further.
+	// Intro marks the starting module (letters and greetings).
 	Intro bool
+	// Level is the CEFR band the module belongs to: the path is split into
+	// A0 · A1 · A2 sections, and modules below the learner's level are optional.
+	Level string
+}
+
+// LevelRank orders CEFR bands; unknown bands sort first.
+func LevelRank(level string) int {
+	switch level {
+	case "A1":
+		return 1
+	case "A2":
+		return 2
+	case "B1":
+		return 3
+	case "B2":
+		return 4
+	}
+	return 0
 }
 
 // Lesson is an ordered step inside a unit.

@@ -213,18 +213,36 @@ func TestIntroModuleIsOptionalPastA0(t *testing.T) {
 		t.Fatalf("A0: intro=%v state=%s", intro, state)
 	}
 
-	// A1 — вводный модуль открыт, но текущий урок уже в кафе.
+	// A1 — модули A0 открыты по желанию, текущий урок — первый в секции A1.
 	a1, err := paths.Get(ctx, newUser("a1@b.c", domain.LevelA1))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, state := firstState(a1); state != domain.PathOpen || a1.CurrentLessonID == nil || *a1.CurrentLessonID != a1.Units[1].Lessons[0].ID {
-		t.Fatalf("A1: state=%s current=%v", state, a1.CurrentLessonID)
+	var firstA1 int64
+	for _, unit := range a1.Units {
+		if unit.Level == "A1" {
+			firstA1 = unit.Lessons[0].ID
+			break
+		}
+		for _, lesson := range unit.Lessons {
+			if lesson.State != domain.PathOpen {
+				t.Fatalf("A1: урок %q модуля %s = %s, ждали open", lesson.TitleRU, unit.Level, lesson.State)
+			}
+		}
+	}
+	if a1.CurrentLessonID == nil || *a1.CurrentLessonID != firstA1 {
+		t.Fatalf("A1: current=%v, ждали %d", a1.CurrentLessonID, firstA1)
 	}
 
-	// Ученик A0, прошедший урок кафе до появления модуля, не упирается в него.
+	// Ученик A0, прошедший урок кафе до появления новых модулей A0, не
+	// упирается в них: всё, что раньше его прогресса, открыто по желанию.
 	old := newUser("old@b.c", domain.LevelA0)
-	cafe := fresh.Units[1].Lessons[0].ID
+	var cafe, cafeNext int64
+	for _, unit := range fresh.Units {
+		if unit.TitleRU == "В кафе" {
+			cafe, cafeNext = unit.Lessons[0].ID, unit.Lessons[1].ID
+		}
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO lesson_completions (user_id, lesson_id) VALUES ($1, $2)`, old, cafe); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +250,7 @@ func TestIntroModuleIsOptionalPastA0(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, state := firstState(was); state != domain.PathOpen || *was.CurrentLessonID != was.Units[1].Lessons[1].ID {
-		t.Fatalf("old learner: state=%s current=%v", state, *was.CurrentLessonID)
+	if _, state := firstState(was); state != domain.PathOpen || was.CurrentLessonID == nil || *was.CurrentLessonID != cafeNext {
+		t.Fatalf("old learner: state=%s current=%v", state, was.CurrentLessonID)
 	}
 }

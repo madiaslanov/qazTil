@@ -2190,6 +2190,18 @@ const docTemplate = `{
                         "$ref": "#/definitions/PathLessonResponse"
                     }
                 },
+                "level": {
+                    "description": "Level is the path section: A0 · A1 · A2.",
+                    "type": "string",
+                    "enum": [
+                        "A0",
+                        "A1",
+                        "A2",
+                        "B1",
+                        "B2"
+                    ],
+                    "example": "A1"
+                },
                 "position": {
                     "type": "integer",
                     "example": 1

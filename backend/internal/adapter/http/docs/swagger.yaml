@@ -466,6 +466,16 @@ definitions:
         items:
           $ref: '#/definitions/PathLessonResponse'
         type: array
+      level:
+        description: 'Level is the path section: A0 · A1 · A2.'
+        enum:
+        - A0
+        - A1
+        - A2
+        - B1
+        - B2
+        example: A1
+        type: string
       position:
         example: 1
         type: integer

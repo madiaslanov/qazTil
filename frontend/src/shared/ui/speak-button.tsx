@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LoaderCircle, Snail, Volume2, VolumeX } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
-import { playSpeech, type SpeechOptions } from "@/shared/lib/speech";
+import { canSpeak, playSpeech, type SpeechOptions } from "@/shared/lib/speech";
 
 type Status = "idle" | "loading" | "playing" | "error";
 
@@ -42,6 +42,9 @@ export function SpeakButton({
       setStatus("error");
     }
   };
+
+  // Короткое слово не озвучиваем — кнопки просто нет.
+  if (!canSpeak(text)) return null;
 
   const Icon =
     status === "loading"

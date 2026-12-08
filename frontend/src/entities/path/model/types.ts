@@ -22,6 +22,8 @@ export type PathUnit = {
   lesson_count: number;
   /** Вводный модуль: буквы и приветствия. */
   intro: boolean;
+  /** Секция пути: A0 · основы, A1 · бытовые ситуации, A2 · разговоры. */
+  level: "A0" | "A1" | "A2" | "B1" | "B2";
   lessons: PathLesson[];
 };
 

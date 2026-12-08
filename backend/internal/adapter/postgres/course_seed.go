@@ -160,7 +160,7 @@ func courseHash() string {
 // When the fingerprint of the code differs from the one stored (or none is
 // stored), the course is synced in place rather than rebuilt:
 //   - a situation is matched by slug, its unit by situation;
-//   - a lesson is matched by its position in the unit, an exercise by its
+//   - a lesson is matched by its Kazakh title in the unit, an exercise by its
 //     position in the lesson.
 //
 // Matched rows keep their ids and are updated, new ones are inserted, and
@@ -301,19 +301,43 @@ func existingIDs(ctx context.Context, tx *sql.Tx, query string, parentID int64) 
 	return ids, rows.Err()
 }
 
+// syncLessons matches lessons by their Kazakh title inside the unit, not by
+// position: lessons can be inserted, reordered or removed and every learner's
+// answers stay with the right lesson. The title is the key — renaming a
+// lesson in code starts it afresh.
 func syncLessons(ctx context.Context, tx *sql.Tx, unitID int64, lessons []courseLesson) error {
-	ids, err := existingIDs(ctx, tx, `SELECT id FROM lessons WHERE unit_id = $1 ORDER BY position, id`, unitID)
+	rows, err := tx.QueryContext(ctx, `SELECT id, title_kk FROM lessons WHERE unit_id = $1 ORDER BY position, id`, unitID)
 	if err != nil {
 		return err
 	}
+	byTitle := map[string]int64{}
+	var stale []int64
+	for rows.Next() {
+		var id int64
+		var title string
+		if err := rows.Scan(&id, &title); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, dup := byTitle[title]; dup {
+			stale = append(stale, id)
+			continue
+		}
+		byTitle[title] = id
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	kept := map[int64]bool{}
 	for i, lesson := range lessons {
-		var lessonID int64
-		if i < len(ids) {
-			lessonID = ids[i]
+		lessonID, ok := byTitle[lesson.titleKK]
+		if ok {
 			_, err = tx.ExecContext(ctx, `
-				UPDATE lessons SET title_kk = $2, title_ru = $3, description = $4, position = $5
+				UPDATE lessons SET title_ru = $2, description = $3, position = $4
 				WHERE id = $1`,
-				lessonID, lesson.titleKK, lesson.titleRU, lesson.description, i+1)
+				lessonID, lesson.titleRU, lesson.description, i+1)
 		} else {
 			lessonID, err = insertID(ctx, tx, `
 				INSERT INTO lessons (unit_id, title_kk, title_ru, description, position)
@@ -323,12 +347,18 @@ func syncLessons(ctx context.Context, tx *sql.Tx, unitID int64, lessons []course
 		if err != nil {
 			return fmt.Errorf("seed lesson %s: %w", lesson.titleKK, err)
 		}
+		kept[lessonID] = true
 		if err := syncExercises(ctx, tx, lessonID, lesson.exercises); err != nil {
 			return err
 		}
 	}
-	if len(ids) > len(lessons) {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM lessons WHERE id = ANY($1)`, ids[len(lessons):]); err != nil {
+	for _, id := range byTitle {
+		if !kept[id] {
+			stale = append(stale, id)
+		}
+	}
+	if len(stale) > 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM lessons WHERE id = ANY($1)`, stale); err != nil {
 			return err
 		}
 	}
@@ -377,5 +407,10 @@ func syncExercises(ctx context.Context, tx *sql.Tx, lessonID int64, exercises []
 }
 
 // Путь идёт от A0 к A1: сначала бытовые ситуации, затем работа и учёба.
-// Первым идёт вводный модуль: буквы и приветствия.
-var courseStarter = append(append([]courseSituation{courseIntro}, courseLife...), courseWork, courseStudy)
+// Путь секциями по уровням: A0 · основы, A1 · бытовые ситуации, A2 · разговоры.
+var courseStarter = func() []courseSituation {
+	out := []courseSituation{courseIntro, courseNumbers, courseSelf}
+	out = append(out, courseLife...)
+	out = append(out, courseFamily, courseTime)
+	return append(out, courseWork, courseStudy, coursePhone, courseDoctor, courseFlat, courseInterview)
+}()

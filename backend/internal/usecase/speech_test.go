@@ -80,8 +80,8 @@ func TestSpeakRejectsBadInput(t *testing.T) {
 	}{
 		{"empty", "   ", "", 0},
 		{"too long", strings.Repeat("ә", domain.MaxSpeechRunes+1), "", 0},
-		{"unknown voice", "сәлем", "alena", 0},
-		{"unknown rate", "сәлем", "", 2},
+		{"unknown voice", "Сәлем, досым", "alena", 0},
+		{"unknown rate", "Сәлем, досым", "", 2},
 	}
 	for _, tc := range cases {
 		if _, err := svc.Speak(ctx, 1, tc.text, tc.voice, tc.rate); !errors.Is(err, domain.ErrInvalid) {
@@ -92,7 +92,7 @@ func TestSpeakRejectsBadInput(t *testing.T) {
 
 func TestSpeakWithoutSynthesizer(t *testing.T) {
 	svc := NewSpeechService(nil, memSpeechCache{}, newMemProfiles())
-	_, err := svc.Speak(context.Background(), 1, "сәлем", domain.VoiceMadi, 0)
+	_, err := svc.Speak(context.Background(), 1, "Сәлем, досым", domain.VoiceMadi, 0)
 	if !errors.Is(err, domain.ErrSpeechUnavailable) {
 		t.Fatalf("err = %v, want ErrSpeechUnavailable", err)
 	}
@@ -130,7 +130,7 @@ func TestSpeakSlowRateIsCachedSeparately(t *testing.T) {
 	synth := &countingSynth{}
 	svc := NewSpeechService(synth, memSpeechCache{}, newMemProfiles())
 	for _, rate := range []float64{0, domain.SpeechRateSlow, domain.SpeechRateSlow} {
-		if _, err := svc.Speak(ctx, 1, "сәлем", domain.VoiceMadi, rate); err != nil {
+		if _, err := svc.Speak(ctx, 1, "Сәлем, досым", domain.VoiceMadi, rate); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -157,5 +157,19 @@ func TestProfileUpdateSoundSettings(t *testing.T) {
 	bad := 1.5
 	if _, err := svc.Update(ctx, user.ID, ProfileUpdate{SpeechRate: &bad}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("bad rate err = %v", err)
+	}
+}
+
+func TestSpeakSkipsShortWords(t *testing.T) {
+	svc := NewSpeechService(&countingSynth{}, memSpeechCache{}, newMemProfiles())
+	for _, text := range []string{"Үй", "Нан", "Сәлем"} {
+		if _, err := svc.Speak(context.Background(), 1, text, domain.VoiceMadi, 0); !errors.Is(err, domain.ErrInvalid) {
+			t.Errorf("%q: err = %v, want ErrInvalid", text, err)
+		}
+	}
+	for _, text := range []string{"Менің үйім", "Рақметтер", "Дәріхана"} {
+		if !domain.Speakable(text) {
+			t.Errorf("%q must be speakable", text)
+		}
 	}
 }

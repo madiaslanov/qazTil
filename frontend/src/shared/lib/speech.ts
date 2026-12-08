@@ -12,6 +12,17 @@ export type SpeechOptions = {
   rate?: number;
 };
 
+/**
+ * Стоит ли озвучивать: SpeechKit берёт минимум секунду, а одно короткое слово
+ * звучит обрезанно и невнятно. Фразы от двух слов или слова от 6 букв.
+ * То же правило проверяет сервер.
+ */
+export function canSpeak(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.split(/\s+/).length >= 2) return true;
+  return (trimmed.match(/\p{L}/gu) ?? []).length >= 6;
+}
+
 const urls = new Map<string, Promise<string>>();
 let current: HTMLAudioElement | null = null;
 

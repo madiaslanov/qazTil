@@ -37,7 +37,7 @@ func (s *SpeechService) Speak(ctx context.Context, userID int64, text string, vo
 		return domain.Speech{}, domain.ErrInvalid
 	}
 	text = strings.TrimSpace(text)
-	if text == "" || utf8.RuneCountInString(text) > domain.MaxSpeechRunes {
+	if text == "" || utf8.RuneCountInString(text) > domain.MaxSpeechRunes || !domain.Speakable(text) {
 		return domain.Speech{}, domain.ErrInvalid
 	}
 	if voice == "" || rate == 0 {

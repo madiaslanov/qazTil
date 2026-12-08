@@ -73,6 +73,7 @@ export function DashboardPage() {
           {path.data && path.data.units.length > 0 && (
             <SkillTree
               units={path.data.units}
+              level={profile.data?.level}
               onSelect={select}
               onLocked={() => setToast("Урок закрыт: сначала пройди предыдущий")}
             />
