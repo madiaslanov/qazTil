@@ -174,3 +174,15 @@ CREATE TABLE IF NOT EXISTS course_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- Голос озвучки казахских фраз (Yandex SpeechKit), выбирается в настройках.
+ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS voice TEXT NOT NULL DEFAULT 'amira';
+
+-- Кэш синтеза: ключ — sha256 голоса и текста, так каждая фраза оплачивается
+-- один раз.
+CREATE TABLE IF NOT EXISTS tts_cache (
+    key TEXT PRIMARY KEY,
+    audio BYTEA NOT NULL,
+    content_type TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

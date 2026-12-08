@@ -318,6 +318,8 @@ type ProfileResponse struct {
 	Onboarded bool `json:"onboarded" example:"true"`
 	// Timezone is the IANA zone the learner's day is measured in.
 	Timezone string `json:"timezone" example:"Asia/Almaty"`
+	// Voice reads Kazakh phrases aloud in lessons.
+	Voice string `json:"voice" example:"amira" enums:"madi,amira"`
 	// Today is progress against the daily goal. The app reads the profile and
 	// nothing else, so the goal has to travel with it.
 	Today DailyResponse `json:"today"`
@@ -328,4 +330,5 @@ type ProfileUpdateRequest struct {
 	DailyGoal   *int    `json:"daily_goal,omitempty" example:"15"`
 	Level       *string `json:"level,omitempty" example:"A1" enums:"A0,A1,A2"`
 	Motivation  *string `json:"motivation,omitempty" example:"work" enums:"work,study,life"`
+	Voice       *string `json:"voice,omitempty" example:"madi" enums:"madi,amira"`
 } // @name ProfileUpdateRequest

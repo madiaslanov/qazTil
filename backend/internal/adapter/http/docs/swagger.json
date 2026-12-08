@@ -903,6 +903,68 @@
                 }
             }
         },
+        "/tts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Синтез через Yandex SpeechKit голосом из профиля. Параметр voice нужен настройкам, чтобы прослушать голос до выбора.",
+                "produces": [
+                    "audio/mpeg"
+                ],
+                "tags": [
+                    "speech"
+                ],
+                "summary": "Озвучить казахскую фразу",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Фраза, до 200 символов",
+                        "name": "text",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "madi",
+                            "amira"
+                        ],
+                        "type": "string",
+                        "description": "Голос",
+                        "name": "voice",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/units": {
             "get": {
                 "produces": [
@@ -1284,6 +1346,27 @@
                 }
             }
         },
+        "DailyResponse": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "example": "2026-11-16"
+                },
+                "goal_met": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "goal_xp": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "xp_earned": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
         "ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1301,8 +1384,43 @@
             "type": "object",
             "properties": {
                 "answer": {
+                    "description": "Answer is the typed line of a translate exercise.",
                     "type": "string",
                     "example": "Рақмет"
+                },
+                "kind": {
+                    "description": "Kind is optional: it only documents what the client meant to send.",
+                    "type": "string",
+                    "enum": [
+                        "choice",
+                        "translate",
+                        "match",
+                        "assemble",
+                        "dialogue"
+                    ],
+                    "example": "choice"
+                },
+                "option_id": {
+                    "description": "OptionID is the picked option of a choice exercise.",
+                    "type": "string",
+                    "example": "o1"
+                },
+                "pairs": {
+                    "description": "Pairs are the connections of a match exercise, as [left, right].",
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "tile_ids": {
+                    "description": "TileIDs are the tiles of an assemble exercise, in the learner's order.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -1316,12 +1434,75 @@
                 "expected": {
                     "type": "string",
                     "example": "Рақмет"
+                },
+                "lesson_completed": {
+                    "description": "LessonCompleted is true once every exercise of the lesson has an answer.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "lesson_failed": {
+                    "description": "LessonFailed is true when the last life went on this answer: the lesson\nstops and has to be started again.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "lives": {
+                    "description": "Lives left after this answer. A wrong first attempt spends one.",
+                    "type": "integer",
+                    "example": 4
+                },
+                "max_lives": {
+                    "type": "integer",
+                    "example": 5
+                },
+                "next_lesson_id": {
+                    "description": "NextLessonID is the lesson that opened up, null at the end of the path.",
+                    "type": "integer"
+                },
+                "streak": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "streak_increased": {
+                    "description": "StreakIncreased is false when a lesson was already finished today.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "xp_earned": {
+                    "description": "XPEarned is what this single answer added, not the running total.",
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "ExerciseItemResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "o1"
+                },
+                "text": {
+                    "type": "string",
+                    "example": "Рақмет"
                 }
             }
         },
         "ExerciseResponse": {
             "type": "object",
             "properties": {
+                "goal": {
+                    "description": "Goal says what to say, Help is an optional nudge for a harder turn.",
+                    "type": "string",
+                    "example": "Закажи чай и самсу"
+                },
+                "help": {
+                    "type": "string",
+                    "example": "шай — чай, өтінемін — пожалуйста"
+                },
+                "hint": {
+                    "type": "string",
+                    "example": "Здравствуйте, что желаете?"
+                },
                 "id": {
                     "type": "integer",
                     "example": 1
@@ -1330,18 +1511,42 @@
                     "type": "string",
                     "enum": [
                         "choice",
-                        "translate"
+                        "translate",
+                        "match",
+                        "assemble",
+                        "dialogue"
                     ],
                     "example": "choice"
+                },
+                "legacy_options": {
+                    "description": "LegacyOptions serves the choice exercises seeded before payload existed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "lesson_id": {
                     "type": "integer",
                     "example": 1
                 },
                 "options": {
+                    "description": "Options belong to a choice exercise.",
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "$ref": "#/definitions/ExerciseItemResponse"
+                    }
+                },
+                "pairs_left": {
+                    "description": "PairsLeft and PairsRight belong to a match exercise.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ExerciseItemResponse"
+                    }
+                },
+                "pairs_right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ExerciseItemResponse"
                     }
                 },
                 "position": {
@@ -1351,12 +1556,28 @@
                 "prompt": {
                     "type": "string",
                     "example": "Спасибо"
+                },
+                "speaker": {
+                    "description": "Speaker and Hint belong to a dialogue: the prompt is the other speaker's\nline, the hint is its Russian meaning.",
+                    "type": "string",
+                    "example": "Даяшы"
+                },
+                "tiles": {
+                    "description": "Tiles belong to an assemble or dialogue exercise.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ExerciseItemResponse"
+                    }
                 }
             }
         },
         "LessonDetailResponse": {
             "type": "object",
             "properties": {
+                "correct": {
+                    "type": "integer",
+                    "example": 3
+                },
                 "description": {
                     "type": "string",
                     "example": "Как попросить меню"
@@ -1371,9 +1592,31 @@
                     "type": "integer",
                     "example": 1
                 },
+                "lives": {
+                    "type": "integer",
+                    "example": 4
+                },
+                "max_lives": {
+                    "type": "integer",
+                    "example": 5
+                },
                 "position": {
                     "type": "integer",
                     "example": 1
+                },
+                "resume_position": {
+                    "description": "ResumePosition is the 0-based index of the first unanswered exercise.\nA completed lesson resumes at zero: it starts over.",
+                    "type": "integer",
+                    "example": 2
+                },
+                "state": {
+                    "description": "State is completed or current. A locked lesson is answered with 403.",
+                    "type": "string",
+                    "enum": [
+                        "completed",
+                        "current"
+                    ],
+                    "example": "current"
                 },
                 "title_kk": {
                     "type": "string",
@@ -1382,6 +1625,10 @@
                 "title_ru": {
                     "type": "string",
                     "example": "Заказ"
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 5
                 },
                 "unit_id": {
                     "type": "integer",
@@ -1598,9 +1845,36 @@
                 "next_life_at": {
                     "type": "string"
                 },
+                "onboarded": {
+                    "description": "Onboarded is false while the prefs are only the defaults: send the\nlearner to the setup screen.",
+                    "type": "boolean",
+                    "example": true
+                },
                 "streak": {
                     "type": "integer",
                     "example": 3
+                },
+                "timezone": {
+                    "description": "Timezone is the IANA zone the learner's day is measured in.",
+                    "type": "string",
+                    "example": "Asia/Almaty"
+                },
+                "today": {
+                    "description": "Today is progress against the daily goal. The app reads the profile and\nnothing else, so the goal has to travel with it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/DailyResponse"
+                        }
+                    ]
+                },
+                "voice": {
+                    "description": "Voice reads Kazakh phrases aloud in lessons.",
+                    "type": "string",
+                    "enum": [
+                        "madi",
+                        "amira"
+                    ],
+                    "example": "amira"
                 },
                 "xp": {
                     "type": "integer",
@@ -1636,6 +1910,14 @@
                         "life"
                     ],
                     "example": "work"
+                },
+                "voice": {
+                    "type": "string",
+                    "enum": [
+                        "madi",
+                        "amira"
+                    ],
+                    "example": "madi"
                 }
             }
         },
@@ -1914,6 +2196,14 @@
                 "streak": {
                     "type": "integer",
                     "example": 3
+                },
+                "today": {
+                    "description": "Today is progress against the daily goal, counted in the learner's own\nday rather than the server's.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/DailyResponse"
+                        }
+                    ]
                 },
                 "xp": {
                     "type": "integer",

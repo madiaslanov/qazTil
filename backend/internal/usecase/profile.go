@@ -15,6 +15,7 @@ type ProfileUpdate struct {
 	DailyGoal   *int
 	Level       *domain.Level
 	Motivation  *domain.Motivation
+	Voice       *domain.Voice
 }
 
 // ProfileService reads and updates the learner profile shown on /profile.
@@ -83,6 +84,12 @@ func (s *ProfileService) Update(ctx context.Context, userID int64, patch Profile
 	}
 	if patch.Motivation != nil {
 		prefs.Motivation = *patch.Motivation
+	}
+	if patch.Voice != nil {
+		if !patch.Voice.Valid() {
+			return domain.Profile{}, domain.ErrInvalid
+		}
+		prefs.Voice = *patch.Voice
 	}
 	if !prefs.Valid() {
 		return domain.Profile{}, domain.ErrInvalid

@@ -27,18 +27,19 @@ func (r *ProfileRepo) Get(ctx context.Context, userID int64) (domain.ProfilePref
 	}
 
 	var prefs domain.ProfilePrefs
-	var level, motivation string
+	var level, motivation, voice string
 	var onboardedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		SELECT daily_goal, level, motivation, timezone, onboarded_at
+		SELECT daily_goal, level, motivation, timezone, voice, onboarded_at
 		FROM learner_profiles
 		WHERE user_id = $1`, userID).
-		Scan(&prefs.DailyGoal, &level, &motivation, &prefs.Timezone, &onboardedAt)
+		Scan(&prefs.DailyGoal, &level, &motivation, &prefs.Timezone, &voice, &onboardedAt)
 	if err != nil {
 		return domain.ProfilePrefs{}, mapErr(err)
 	}
 	prefs.Level = domain.Level(level)
 	prefs.Motivation = domain.Motivation(motivation)
+	prefs.Voice = domain.Voice(voice)
 	prefs.Onboarded = onboardedAt.Valid
 	return prefs, nil
 }
@@ -53,20 +54,25 @@ func (r *ProfileRepo) Save(ctx context.Context, userID int64, prefs domain.Profi
 	if timezone == "" {
 		timezone = domain.DefaultTimezone
 	}
+	voice := prefs.Voice
+	if voice == "" {
+		voice = domain.DefaultVoice
+	}
 	var stamp any
 	if prefs.Onboarded {
 		stamp = time.Now().UTC()
 	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO learner_profiles (user_id, daily_goal, level, motivation, timezone, onboarded_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO learner_profiles (user_id, daily_goal, level, motivation, timezone, voice, onboarded_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (user_id) DO UPDATE
 		SET daily_goal = EXCLUDED.daily_goal,
 		    level = EXCLUDED.level,
 		    motivation = EXCLUDED.motivation,
 		    timezone = EXCLUDED.timezone,
+		    voice = EXCLUDED.voice,
 		    onboarded_at = COALESCE(learner_profiles.onboarded_at, EXCLUDED.onboarded_at)`,
-		userID, prefs.DailyGoal, string(prefs.Level), string(prefs.Motivation), timezone, stamp)
+		userID, prefs.DailyGoal, string(prefs.Level), string(prefs.Motivation), timezone, string(voice), stamp)
 	return err
 }
 

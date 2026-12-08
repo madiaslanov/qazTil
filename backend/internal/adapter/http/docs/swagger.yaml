@@ -47,6 +47,21 @@ definitions:
         example: Приветствия
         type: string
     type: object
+  DailyResponse:
+    properties:
+      date:
+        example: "2026-11-16"
+        type: string
+      goal_met:
+        example: true
+        type: boolean
+      goal_xp:
+        example: 10
+        type: integer
+      xp_earned:
+        example: 10
+        type: integer
+    type: object
   ErrorResponse:
     properties:
       code:
@@ -59,8 +74,37 @@ definitions:
   ExerciseAnswerRequest:
     properties:
       answer:
+        description: Answer is the typed line of a translate exercise.
         example: Рақмет
         type: string
+      kind:
+        description: 'Kind is optional: it only documents what the client meant to
+          send.'
+        enum:
+        - choice
+        - translate
+        - match
+        - assemble
+        - dialogue
+        example: choice
+        type: string
+      option_id:
+        description: OptionID is the picked option of a choice exercise.
+        example: o1
+        type: string
+      pairs:
+        description: Pairs are the connections of a match exercise, as [left, right].
+        items:
+          items:
+            type: string
+          type: array
+        type: array
+      tile_ids:
+        description: TileIDs are the tiles of an assemble exercise, in the learner's
+          order.
+        items:
+          type: string
+        type: array
     type: object
   ExerciseAnswerResponse:
     properties:
@@ -70,9 +114,62 @@ definitions:
       expected:
         example: Рақмет
         type: string
+      lesson_completed:
+        description: LessonCompleted is true once every exercise of the lesson has
+          an answer.
+        example: false
+        type: boolean
+      lesson_failed:
+        description: |-
+          LessonFailed is true when the last life went on this answer: the lesson
+          stops and has to be started again.
+        example: false
+        type: boolean
+      lives:
+        description: Lives left after this answer. A wrong first attempt spends one.
+        example: 4
+        type: integer
+      max_lives:
+        example: 5
+        type: integer
+      next_lesson_id:
+        description: NextLessonID is the lesson that opened up, null at the end of
+          the path.
+        type: integer
+      streak:
+        example: 4
+        type: integer
+      streak_increased:
+        description: StreakIncreased is false when a lesson was already finished today.
+        example: false
+        type: boolean
+      xp_earned:
+        description: XPEarned is what this single answer added, not the running total.
+        example: 5
+        type: integer
+    type: object
+  ExerciseItemResponse:
+    properties:
+      id:
+        example: o1
+        type: string
+      text:
+        example: Рақмет
+        type: string
     type: object
   ExerciseResponse:
     properties:
+      goal:
+        description: Goal says what to say, Help is an optional nudge for a harder
+          turn.
+        example: Закажи чай и самсу
+        type: string
+      help:
+        example: шай — чай, өтінемін — пожалуйста
+        type: string
+      hint:
+        example: Здравствуйте, что желаете?
+        type: string
       id:
         example: 1
         type: integer
@@ -80,14 +177,33 @@ definitions:
         enum:
         - choice
         - translate
+        - match
+        - assemble
+        - dialogue
         example: choice
         type: string
+      legacy_options:
+        description: LegacyOptions serves the choice exercises seeded before payload
+          existed.
+        items:
+          type: string
+        type: array
       lesson_id:
         example: 1
         type: integer
       options:
+        description: Options belong to a choice exercise.
         items:
-          type: string
+          $ref: '#/definitions/ExerciseItemResponse'
+        type: array
+      pairs_left:
+        description: PairsLeft and PairsRight belong to a match exercise.
+        items:
+          $ref: '#/definitions/ExerciseItemResponse'
+        type: array
+      pairs_right:
+        items:
+          $ref: '#/definitions/ExerciseItemResponse'
         type: array
       position:
         example: 1
@@ -95,9 +211,23 @@ definitions:
       prompt:
         example: Спасибо
         type: string
+      speaker:
+        description: |-
+          Speaker and Hint belong to a dialogue: the prompt is the other speaker's
+          line, the hint is its Russian meaning.
+        example: Даяшы
+        type: string
+      tiles:
+        description: Tiles belong to an assemble or dialogue exercise.
+        items:
+          $ref: '#/definitions/ExerciseItemResponse'
+        type: array
     type: object
   LessonDetailResponse:
     properties:
+      correct:
+        example: 3
+        type: integer
       description:
         example: Как попросить меню
         type: string
@@ -108,15 +238,38 @@ definitions:
       id:
         example: 1
         type: integer
+      lives:
+        example: 4
+        type: integer
+      max_lives:
+        example: 5
+        type: integer
       position:
         example: 1
         type: integer
+      resume_position:
+        description: |-
+          ResumePosition is the 0-based index of the first unanswered exercise.
+          A completed lesson resumes at zero: it starts over.
+        example: 2
+        type: integer
+      state:
+        description: State is completed or current. A locked lesson is answered with
+          403.
+        enum:
+        - completed
+        - current
+        example: current
+        type: string
       title_kk:
         example: Тапсырыс
         type: string
       title_ru:
         example: Заказ
         type: string
+      total:
+        example: 5
+        type: integer
       unit_id:
         example: 1
         type: integer
@@ -272,9 +425,32 @@ definitions:
         type: string
       next_life_at:
         type: string
+      onboarded:
+        description: |-
+          Onboarded is false while the prefs are only the defaults: send the
+          learner to the setup screen.
+        example: true
+        type: boolean
       streak:
         example: 3
         type: integer
+      timezone:
+        description: Timezone is the IANA zone the learner's day is measured in.
+        example: Asia/Almaty
+        type: string
+      today:
+        allOf:
+        - $ref: '#/definitions/DailyResponse'
+        description: |-
+          Today is progress against the daily goal. The app reads the profile and
+          nothing else, so the goal has to travel with it.
+      voice:
+        description: Voice reads Kazakh phrases aloud in lessons.
+        enum:
+        - madi
+        - amira
+        example: amira
+        type: string
       xp:
         example: 120
         type: integer
@@ -300,6 +476,12 @@ definitions:
         - study
         - life
         example: work
+        type: string
+      voice:
+        enum:
+        - madi
+        - amira
+        example: madi
         type: string
     type: object
   ProgressResponse:
@@ -497,6 +679,12 @@ definitions:
       streak:
         example: 3
         type: integer
+      today:
+        allOf:
+        - $ref: '#/definitions/DailyResponse'
+        description: |-
+          Today is progress against the daily goal, counted in the learner's own
+          day rather than the server's.
       xp:
         example: 120
         type: integer
@@ -1205,6 +1393,47 @@ paths:
       summary: Слова выбранной ситуации
       tags:
       - situations
+  /tts:
+    get:
+      description: Синтез через Yandex SpeechKit голосом из профиля. Параметр voice
+        нужен настройкам, чтобы прослушать голос до выбора.
+      parameters:
+      - description: Фраза, до 200 символов
+        in: query
+        name: text
+        required: true
+        type: string
+      - description: Голос
+        enum:
+        - madi
+        - amira
+        in: query
+        name: voice
+        type: string
+      produces:
+      - audio/mpeg
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Озвучить казахскую фразу
+      tags:
+      - speech
   /units:
     get:
       produces:

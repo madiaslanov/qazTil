@@ -1,0 +1,50 @@
+package domain
+
+import (
+	"context"
+	"errors"
+)
+
+// Voice is the SpeechKit voice that reads Kazakh phrases aloud.
+type Voice string
+
+const (
+	VoiceMadi  Voice = "madi"
+	VoiceAmira Voice = "amira"
+)
+
+// DefaultVoice is what a learner hears before choosing one in settings.
+const DefaultVoice = VoiceAmira
+
+// Valid reports whether the voice is one the app offers.
+func (v Voice) Valid() bool {
+	switch v {
+	case VoiceMadi, VoiceAmira:
+		return true
+	}
+	return false
+}
+
+// MaxSpeechRunes caps one synthesis request. Lesson answers are short phrases;
+// the cap keeps the endpoint from becoming a free general-purpose TTS.
+const MaxSpeechRunes = 200
+
+// ErrSpeechUnavailable means no synthesizer is configured on this server.
+var ErrSpeechUnavailable = errors.New("speech unavailable")
+
+// Speech is synthesized audio ready to send to the client.
+type Speech struct {
+	Audio       []byte
+	ContentType string
+}
+
+// SpeechSynthesizer turns Kazakh text into audio.
+type SpeechSynthesizer interface {
+	Synthesize(ctx context.Context, text string, voice Voice) (Speech, error)
+}
+
+// SpeechCache keeps synthesized audio so each phrase is paid for once.
+type SpeechCache interface {
+	Get(ctx context.Context, key string) (Speech, bool, error)
+	Put(ctx context.Context, key string, speech Speech) error
+}
