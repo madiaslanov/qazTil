@@ -177,3 +177,50 @@ func trackForReview(ctx context.Context, reviews domain.ReviewRepository, userID
 	_, err := reviews.Add(ctx, item)
 	return err
 }
+
+// SummaryLine is one recent review item, ready to list.
+type SummaryLine struct {
+	Item  domain.ReviewItem
+	Gloss domain.Gloss
+}
+
+// SummaryView is the review screen: shelves and the latest items as text.
+type SummaryView struct {
+	Total   int
+	Shelves []domain.ReviewShelf
+	Recent  []SummaryLine
+}
+
+// Summary backs the review screen. Items without a readable line (matching
+// pairs) are left out of the list but still counted on the shelves.
+func (s *ReviewService) Summary(ctx context.Context, userID int64) (SummaryView, error) {
+	if userID <= 0 {
+		return SummaryView{}, domain.ErrInvalid
+	}
+	summary, err := s.reviews.Summary(ctx, userID, 12)
+	if err != nil {
+		return SummaryView{}, err
+	}
+	out := SummaryView{Total: summary.Total, Shelves: summary.Shelves, Recent: []SummaryLine{}}
+	for _, item := range summary.Recent {
+		var gloss domain.Gloss
+		var ok bool
+		if item.WordID != nil {
+			word, err := s.words.Get(ctx, *item.WordID)
+			if err != nil {
+				continue
+			}
+			gloss, ok = domain.Gloss{Kazakh: word.Kazakh, Russian: word.Russian}, true
+		} else if item.ExerciseID != nil {
+			exercise, err := s.course.GetExercise(ctx, *item.ExerciseID)
+			if err != nil {
+				continue
+			}
+			gloss, ok = domain.ExerciseGloss(exercise)
+		}
+		if ok && len(out.Recent) < 8 {
+			out.Recent = append(out.Recent, SummaryLine{Item: item, Gloss: gloss})
+		}
+	}
+	return out, nil
+}

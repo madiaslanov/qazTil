@@ -124,6 +124,26 @@ func TestReviewFlow(t *testing.T) {
 	if _, err := reviews.EarnLife(ctx, userID); !errors.Is(err, domain.ErrTooSoon) {
 		t.Fatalf("second earn err = %v", err)
 	}
+	// Сводка: две карточки (ошибка и слово), обе уже отвечали, у обеих есть текст.
+	summary, err := reviews.Summary(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Total != 2 || len(summary.Recent) != 2 {
+		t.Fatalf("summary = %+v", summary)
+	}
+	for _, line := range summary.Recent {
+		if line.Gloss.Kazakh == "" || line.Gloss.Russian == "" {
+			t.Fatalf("пустая строка в сводке: %+v", line)
+		}
+	}
+	shelved := 0
+	for _, shelf := range summary.Shelves {
+		shelved += shelf.Count
+	}
+	if shelved != 2 || summary.Shelves[0].Key != "new" || summary.Shelves[0].Count != 0 {
+		t.Fatalf("shelves = %+v", summary.Shelves)
+	}
 }
 
 func TestActivityByLearnerDay(t *testing.T) {

@@ -126,6 +126,7 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		r.With(api.RequireUser).Post("/me/lives/earn", api.EarnLife)
 
 		r.With(api.RequireUser).Get("/review/due", api.ReviewDue)
+		r.With(api.RequireUser).Get("/review/summary", api.ReviewSummary)
 		r.With(api.RequireUser).Post("/review/answers", api.AnswerReview)
 		r.With(api.RequireUser).Post("/review/words", api.AddReviewWord)
 		r.With(api.RequireUser).Get("/review/words", api.ReviewWordStatuses)

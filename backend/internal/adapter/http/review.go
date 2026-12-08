@@ -180,3 +180,39 @@ func toPractice(score domain.PracticeScore) PracticeResponse {
 		CanEarnLife: score.Earns(),
 	}
 }
+
+// ReviewSummary godoc
+// @Summary Сводка повторения: коробки памяти и последние фразы
+// @Description shelves: new (ещё не отвечали), 1d, 3d, 7d, 14d — сколько фраз вернётся через столько дней. recent — последние фразы из уроков и словаря.
+// @Tags review
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} ReviewSummaryResponse
+// @Router /review/summary [get]
+func (a *API) ReviewSummary(w http.ResponseWriter, r *http.Request) {
+	userID, ok := UserID(r.Context())
+	if !ok {
+		writeErr(w, domain.ErrUnauthorized)
+		return
+	}
+	view, err := a.review.Summary(r.Context(), userID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := ReviewSummaryResponse{
+		Total:   view.Total,
+		Shelves: make([]ReviewShelfResponse, 0, len(view.Shelves)),
+		Recent:  make([]ReviewLineResponse, 0, len(view.Recent)),
+	}
+	for _, shelf := range view.Shelves {
+		out.Shelves = append(out.Shelves, ReviewShelfResponse{Key: shelf.Key, Count: shelf.Count})
+	}
+	for _, line := range view.Recent {
+		out.Recent = append(out.Recent, ReviewLineResponse{
+			ItemID: line.Item.ID, Source: string(line.Item.Source), Box: line.Item.Box,
+			DueAt: line.Item.DueAt, Kazakh: line.Gloss.Kazakh, Russian: line.Gloss.Russian,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
