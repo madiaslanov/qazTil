@@ -119,6 +119,7 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 
 		r.With(api.RequireUser).Get("/progress", api.ListProgress)
 		r.With(api.RequireUser).Get("/me/stats", api.Stats)
+		r.With(api.RequireUser).Get("/me/activity", api.Activity)
 		r.With(api.RequireUser).Get("/me/profile", api.GetProfile)
 		r.With(api.RequireUser).Put("/me/profile", api.UpdateProfile)
 		r.With(api.RequireUser).Get("/tts", api.Speak)

@@ -37,6 +37,10 @@ type ProfileRepository interface {
 	Save(ctx context.Context, userID int64, prefs ProfilePrefs) error
 	// Daily counts what the learner earned inside their own day.
 	Daily(ctx context.Context, userID int64, zone string, now time.Time) (DailyProgress, error)
+	// Activity lists days since `from` (learner's dates) with XP or lessons.
+	Activity(ctx context.Context, userID int64, zone string, from time.Time) ([]DayActivity, error)
+	// LessonDays lists every date the learner finished a lesson.
+	LessonDays(ctx context.Context, userID int64, zone string) ([]string, error)
 }
 
 // QuizRepository stores practice sessions.

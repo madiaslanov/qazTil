@@ -74,6 +74,14 @@ func (m *memProfiles) Daily(_ context.Context, userID int64, _ string, _ time.Ti
 	return m.daily, nil
 }
 
+func (m *memProfiles) Activity(context.Context, int64, string, time.Time) ([]domain.DayActivity, error) {
+	return nil, nil
+}
+
+func (m *memProfiles) LessonDays(context.Context, int64, string) ([]string, error) {
+	return nil, nil
+}
+
 func (m *memProfiles) Get(_ context.Context, userID int64) (domain.ProfilePrefs, error) {
 	if prefs, ok := m.items[userID]; ok {
 		return prefs, nil

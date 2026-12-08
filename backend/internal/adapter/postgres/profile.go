@@ -93,18 +93,18 @@ func (r *ProfileRepo) Daily(ctx context.Context, userID int64, zone string, now 
 	if zone == "" {
 		zone = domain.DefaultTimezone
 	}
-	var first int
+	var xp int
 	err := r.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
+		SELECT COALESCE(SUM(CASE WHEN firsts.hint_used THEN $4::int ELSE $5::int END), 0)
 		FROM (
-			SELECT DISTINCT ON (exercise_id) correct, created_at
+			SELECT DISTINCT ON (exercise_id) correct, hint_used, created_at
 			FROM attempts
 			WHERE user_id = $1
 			ORDER BY exercise_id, created_at
 		) AS firsts
 		WHERE firsts.correct
 		  AND (firsts.created_at AT TIME ZONE $2)::date = ($3 AT TIME ZONE $2)::date`,
-		userID, zone, now.UTC()).Scan(&first)
+		userID, zone, now.UTC(), domain.XPPerHintedCorrect, domain.XPPerFirstCorrect).Scan(&xp)
 	if err != nil {
 		return domain.DailyProgress{}, err
 	}
@@ -113,5 +113,73 @@ func (r *ProfileRepo) Daily(ctx context.Context, userID int64, zone string, now 
 		`SELECT to_char(($1 AT TIME ZONE $2)::date, 'YYYY-MM-DD')`, now.UTC(), zone).Scan(&day); err != nil {
 		return domain.DailyProgress{}, err
 	}
-	return domain.DailyProgress{Date: day, XPEarned: first * domain.XPPerFirstCorrect}, nil
+	return domain.DailyProgress{Date: day, XPEarned: xp}, nil
+}
+
+// Activity groups XP (first correct attempts, as in Daily) and finished
+// lessons by the learner's own date.
+func (r *ProfileRepo) Activity(ctx context.Context, userID int64, zone string, from time.Time) ([]domain.DayActivity, error) {
+	if zone == "" {
+		zone = domain.DefaultTimezone
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		WITH firsts AS (
+			SELECT DISTINCT ON (exercise_id) correct, hint_used, created_at
+			FROM attempts
+			WHERE user_id = $1
+			ORDER BY exercise_id, created_at
+		), xp AS (
+			SELECT (created_at AT TIME ZONE $2)::date AS day,
+				SUM(CASE WHEN hint_used THEN $4::int ELSE $5::int END) AS xp
+			FROM firsts
+			WHERE correct
+			GROUP BY 1
+		), lessons AS (
+			SELECT (completed_at AT TIME ZONE $2)::date AS day, COUNT(*) AS lessons
+			FROM lesson_completions
+			WHERE user_id = $1
+			GROUP BY 1
+		)
+		SELECT to_char(COALESCE(xp.day, lessons.day), 'YYYY-MM-DD'),
+			COALESCE(xp.xp, 0), COALESCE(lessons.lessons, 0)
+		FROM xp FULL JOIN lessons ON lessons.day = xp.day
+		WHERE COALESCE(xp.day, lessons.day) >= $3::date
+		ORDER BY 1`,
+		userID, zone, from.Format(time.DateOnly), domain.XPPerHintedCorrect, domain.XPPerFirstCorrect)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.DayActivity{}
+	for rows.Next() {
+		var day domain.DayActivity
+		if err := rows.Scan(&day.Date, &day.XP, &day.Lessons); err != nil {
+			return nil, err
+		}
+		out = append(out, day)
+	}
+	return out, rows.Err()
+}
+
+func (r *ProfileRepo) LessonDays(ctx context.Context, userID int64, zone string) ([]string, error) {
+	if zone == "" {
+		zone = domain.DefaultTimezone
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT to_char((completed_at AT TIME ZONE $2)::date, 'YYYY-MM-DD')
+		FROM lesson_completions
+		WHERE user_id = $1`, userID, zone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var day string
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		out = append(out, day)
+	}
+	return out, rows.Err()
 }

@@ -141,6 +141,46 @@ func (s *ProfileService) Daily(ctx context.Context, userID int64) (domain.DailyP
 	return s.daily(ctx, userID, prefs)
 }
 
+// Activity builds the progress calendar: the last `days` days in the learner's
+// own time zone, oldest first, plus the current and the best streak.
+func (s *ProfileService) Activity(ctx context.Context, userID int64, days int) (domain.Activity, error) {
+	if userID <= 0 {
+		return domain.Activity{}, domain.ErrInvalid
+	}
+	if days <= 0 || days > domain.MaxActivityDays {
+		days = 35
+	}
+	prefs, err := s.profiles.Get(ctx, userID)
+	if err != nil {
+		return domain.Activity{}, err
+	}
+	zone, err := time.LoadLocation(prefs.Timezone)
+	if err != nil {
+		zone, _ = time.LoadLocation(domain.DefaultTimezone)
+	}
+	local := s.now().In(zone)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
+	from := today.AddDate(0, 0, -(days - 1))
+	recorded, err := s.profiles.Activity(ctx, userID, prefs.Timezone, from)
+	if err != nil {
+		return domain.Activity{}, err
+	}
+	lessonDays, err := s.profiles.LessonDays(ctx, userID, prefs.Timezone)
+	if err != nil {
+		return domain.Activity{}, err
+	}
+	stats, err := s.stats.Current(ctx, userID, s.now())
+	if err != nil {
+		return domain.Activity{}, err
+	}
+	return domain.Activity{
+		Days:          domain.FillDays(recorded, today, days),
+		GoalXP:        prefs.DailyGoal,
+		CurrentStreak: stats.Streak,
+		BestStreak:    max(domain.BestStreak(lessonDays), stats.Streak),
+	}, nil
+}
+
 // daily fills the goal from the prefs, so the caller gets both what the learner
 // earned and what they were aiming for in one object.
 func (s *ProfileService) daily(ctx context.Context, userID int64, prefs domain.ProfilePrefs) (domain.DailyProgress, error) {

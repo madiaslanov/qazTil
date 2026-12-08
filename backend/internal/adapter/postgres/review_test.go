@@ -125,3 +125,53 @@ func TestReviewFlow(t *testing.T) {
 		t.Fatalf("second earn err = %v", err)
 	}
 }
+
+func TestActivityByLearnerDay(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var userID int64
+	if err := db.QueryRowContext(ctx, `INSERT INTO users (email, password_hash) VALUES ('act@b.c', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	// 20:00 UTC 8 декабря — это уже 9 декабря в Алматы (UTC+5).
+	at := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC)
+	rows, err := db.QueryContext(ctx, `SELECT id, lesson_id FROM exercises WHERE lesson_id = (SELECT MIN(lesson_id) FROM exercises) ORDER BY position`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type ex struct{ id, lesson int64 }
+	var list []ex
+	for rows.Next() {
+		var e ex
+		if err := rows.Scan(&e.id, &e.lesson); err != nil {
+			t.Fatal(err)
+		}
+		list = append(list, e)
+	}
+	rows.Close()
+	learner := postgres.NewLearnerRepo(db)
+	for i, e := range list {
+		if err := learner.Apply(ctx, userID, e.id, e.lesson, true, i == 0, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	profiles := postgres.NewProfileRepo(db)
+	days, err := profiles.Activity(ctx, userID, "Asia/Almaty", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantXP := domain.XPPerHintedCorrect + (len(list)-1)*domain.XPPerFirstCorrect
+	if len(days) != 1 || days[0].Date != "2026-12-09" || days[0].XP != wantXP || days[0].Lessons != 1 {
+		t.Fatalf("days = %+v, want XP %d", days, wantXP)
+	}
+	lessonDays, err := profiles.LessonDays(ctx, userID, "Asia/Almaty")
+	if err != nil || len(lessonDays) != 1 || lessonDays[0] != "2026-12-09" {
+		t.Fatalf("lesson days = %v err=%v", lessonDays, err)
+	}
+}

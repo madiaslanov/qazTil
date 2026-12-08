@@ -421,3 +421,16 @@ type WordStatusResponse struct {
 	WordID int64  `json:"word_id" example:"3"`
 	Status string `json:"status" example:"learning" enums:"learning,known"`
 } // @name WordStatus
+
+type DayActivityResponse struct {
+	Date    string `json:"date" example:"2026-12-09"`
+	XP      int    `json:"xp" example:"15"`
+	Lessons int    `json:"lessons" example:"1"`
+} // @name DayActivity
+
+type ActivityResponse struct {
+	Days          []DayActivityResponse `json:"days"`
+	GoalXP        int                   `json:"goal_xp" example:"10"`
+	CurrentStreak int                   `json:"current_streak" example:"3"`
+	BestStreak    int                   `json:"best_streak" example:"7"`
+} // @name Activity
