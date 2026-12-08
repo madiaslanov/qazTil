@@ -258,7 +258,9 @@ type PathUnitResponse struct {
 	Position    int    `json:"position" example:"1"`
 	LessonCount int    `json:"lesson_count" example:"2"`
 	// Intro is the starting module: letters and greetings.
-	Intro   bool                 `json:"intro" example:"false"`
+	Intro bool `json:"intro" example:"false"`
+	// Level is the path section: A0 · A1 · A2.
+	Level   string               `json:"level" example:"A1" enums:"A0,A1,A2,B1,B2"`
 	Lessons []PathLessonResponse `json:"lessons"`
 } // @name PathUnitResponse
 

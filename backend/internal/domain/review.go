@@ -100,7 +100,7 @@ func wordOptionID(id int64) string { return "w" + strconv.FormatInt(id, 10) }
 func WordCard(item ReviewItem, word Word, others []Word) Exercise {
 	kind := ExerciseChoice
 	prompt := word.Kazakh
-	if item.Box%2 == 0 {
+	if item.Box%2 == 0 && Speakable(word.Kazakh) {
 		kind = ExerciseListenChoice
 		prompt = "Послушай и выбери перевод"
 	}

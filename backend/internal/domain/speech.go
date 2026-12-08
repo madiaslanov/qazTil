@@ -3,6 +3,8 @@ package domain
 import (
 	"context"
 	"errors"
+	"strings"
+	"unicode"
 )
 
 // Voice is the SpeechKit voice that reads Kazakh phrases aloud.
@@ -39,6 +41,24 @@ func ValidSpeechRate(rate float64) bool {
 // MaxSpeechRunes caps one synthesis request. Lesson answers are short phrases;
 // the cap keeps the endpoint from becoming a free general-purpose TTS.
 const MaxSpeechRunes = 200
+
+// Speakable tells whether a line is worth synthesizing. SpeechKit bills at
+// least a second per request, and a lone short word comes out clipped and hard
+// to make out — so only phrases of two words or more, or words of six letters
+// or more, are read aloud.
+func Speakable(text string) bool {
+	words := strings.Fields(text)
+	if len(words) >= 2 {
+		return true
+	}
+	letters := 0
+	for _, r := range text {
+		if unicode.IsLetter(r) {
+			letters++
+		}
+	}
+	return letters >= 6
+}
 
 // ErrSpeechUnavailable means no synthesizer is configured on this server.
 var ErrSpeechUnavailable = errors.New("speech unavailable")

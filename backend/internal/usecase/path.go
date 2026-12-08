@@ -16,8 +16,8 @@ type PathService struct {
 	now      func() time.Time
 }
 
-// WithProfiles lets the path read the learner's level: above A0 the intro
-// module is optional.
+// WithProfiles lets the path read the learner's level: modules below it are
+// optional.
 func (s *PathService) WithProfiles(profiles domain.ProfileRepository) *PathService {
 	s.profiles = profiles
 	return s
@@ -63,7 +63,7 @@ func (s *PathService) Get(ctx context.Context, userID int64) (domain.LearningPat
 			completed[item.LessonID] = true
 		}
 	}
-	optional, err := s.optionalIntro(ctx, userID, units, lessons, completed)
+	optional, err := s.optionalLessons(ctx, userID, units, lessons, completed)
 	if err != nil {
 		return domain.LearningPath{}, err
 	}
@@ -139,39 +139,45 @@ func (s *PathService) Lesson(ctx context.Context, userID, lessonID int64) (domai
 	}, nil
 }
 
-// optionalIntro lists intro lessons that must not hold the path back: for a
-// learner above A0, or one who has already finished a lesson past the intro
-// (everyone who learned before the intro module existed).
-func (s *PathService) optionalIntro(ctx context.Context, userID int64, units []domain.Unit, lessons []domain.Lesson, completed map[int64]bool) (map[int64]bool, error) {
-	intro := map[int64]bool{}
-	for _, unit := range units {
-		if unit.Intro {
-			intro[unit.ID] = true
-		}
-	}
-	if len(intro) == 0 {
-		return nil, nil
-	}
-	skip := false
-	for _, lesson := range lessons {
-		if !intro[lesson.UnitID] && completed[lesson.ID] {
-			skip = true
-			break
-		}
-	}
-	if !skip && s.profiles != nil {
+// optionalLessons lists lessons that are open but do not hold the path back:
+//   - every lesson of a module below the learner's level (an A1 learner may
+//     still take the A0 letters, but starts in A1);
+//   - every unfinished lesson placed before the furthest lesson the learner
+//     has finished: content added to the course later (a new A0 module, a
+//     new lesson) must not lock someone who has already moved on.
+func (s *PathService) optionalLessons(ctx context.Context, userID int64, units []domain.Unit, lessons []domain.Lesson, completed map[int64]bool) (map[int64]bool, error) {
+	rank := 0
+	if s.profiles != nil {
 		prefs, err := s.profiles.Get(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
-		skip = prefs.Level != domain.LevelA0
+		rank = domain.LevelRank(string(prefs.Level))
 	}
-	if !skip {
-		return nil, nil
+	below := map[int64]bool{}
+	var ordered []domain.Lesson
+	for _, unit := range units {
+		if domain.LevelRank(unit.Level) < rank {
+			below[unit.ID] = true
+		}
+		for _, lesson := range lessons {
+			if lesson.UnitID == unit.ID {
+				ordered = append(ordered, lesson)
+			}
+		}
+	}
+	furthest := -1
+	for i, lesson := range ordered {
+		if completed[lesson.ID] {
+			furthest = i
+		}
 	}
 	out := map[int64]bool{}
-	for _, lesson := range lessons {
-		if intro[lesson.UnitID] {
+	for i, lesson := range ordered {
+		if completed[lesson.ID] {
+			continue
+		}
+		if below[lesson.UnitID] || i < furthest {
 			out[lesson.ID] = true
 		}
 	}

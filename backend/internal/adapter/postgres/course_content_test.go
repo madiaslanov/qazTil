@@ -247,3 +247,15 @@ func TestListeningKeysAreRight(t *testing.T) {
 		}
 	}
 }
+
+func TestListeningOnlyOnSpeakablePhrases(t *testing.T) {
+	for _, situation := range courseStarter {
+		for _, lesson := range situation.lessons {
+			for _, e := range lesson.exercises {
+				if e.audio != "" && !domain.Speakable(e.audio) {
+					t.Errorf("%s/%s: %q слишком коротко для озвучки", situation.slug, lesson.titleKK, e.audio)
+				}
+			}
+		}
+	}
+}

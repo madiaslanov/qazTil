@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/madiaslanov/qazTil/internal/domain"
 )
 
 /*
@@ -35,7 +37,10 @@ func placeAnswer(seed, answer string, wrong []string) []string {
 }
 
 // proper — слова, которые остаются с заглавной буквы и в середине фразы.
-var proper = map[string]bool{"Kaspi": true, "IT": true, "Арман": true, "Айдана": true}
+var proper = map[string]bool{
+	"Kaspi": true, "IT": true, "Арман": true, "Айдана": true,
+	"Алматы": true, "Алматыда": true, "Алматыданмын": true, "Астанада": true, "Қазақстан": true, "Астана": true,
+}
 
 // tileText приводит слово к виду плитки: строчные буквы, как в Duolingo.
 // Заглавная в начале фразы была бы подсказкой и портила середину ответа
@@ -307,13 +312,14 @@ func addListening() {
 		for l := range situation.lessons {
 			lesson := &situation.lessons[l]
 			var heard, built *courseExercise
+			// На слух — только фразы: короткое слово TTS проговаривает невнятно.
 			for i := range lesson.exercises {
 				e := &lesson.exercises[i]
 				if e.kind == "dialogue" {
 					heard, built = nil, nil
 					break
 				}
-				if e.kind == "choice" && heard == nil {
+				if e.kind == "choice" && heard == nil && domain.Speakable(e.answer) {
 					heard = e
 				}
 				if e.kind == "assemble" && built == nil {
@@ -388,6 +394,7 @@ func init() {
 var courseLife = []courseSituation{
 	{
 		slug:        "cafe",
+		level:       "A1",
 		titleKK:     "Дәмхана",
 		titleRU:     "В кафе",
 		description: "Заказ, счёт и короткие реакции за столом",
@@ -483,6 +490,7 @@ var courseLife = []courseSituation{
 	},
 	{
 		slug:        "shop",
+		level:       "A1",
 		titleKK:     "Дүкен",
 		titleRU:     "В магазине",
 		description: "Цена, выбор и оплата",
@@ -575,6 +583,7 @@ var courseLife = []courseSituation{
 	},
 	{
 		slug:        "road",
+		level:       "A1",
 		titleKK:     "Көлік",
 		titleRU:     "В дороге",
 		description: "Такси и билет",
@@ -672,7 +681,7 @@ var courseWork = courseSituation{
 	titleKK:     "Жұмыста",
 	titleRU:     "На работе",
 	description: "Знакомство с коллегами, встречи и просьбы",
-	level:       "A1",
+	level:       "A2",
 	topic:       "work",
 	words: []courseWord{
 		{"Мен бағдарламашымын", "Я программист", "men bağdarlamashymyn"},
@@ -765,7 +774,7 @@ var courseStudy = courseSituation{
 	titleKK:     "Оқуда",
 	titleRU:     "На учёбе",
 	description: "Занятия, библиотека и просьба повторить",
-	level:       "A1",
+	level:       "A2",
 	topic:       "study",
 	words: []courseWord{
 		{"Сабақ қашан басталады?", "Когда начинается занятие?", "sabaq qashan bastalady"},
