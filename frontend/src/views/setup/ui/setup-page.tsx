@@ -36,7 +36,7 @@ export function SetupPage() {
   return session ? <SignedInSetup /> : <GuestSetup />;
 }
 
-/** Шаг 1 из 2: уровень и причина учить язык. Цель спросят при регистрации. */
+/** Шаг 1 из 3: уровень и причина учить язык. Цель спросят при регистрации. */
 function GuestSetup() {
   const draft = useOnboardingDraft();
 
@@ -44,7 +44,7 @@ function GuestSetup() {
     <Screen className="px-gutter pt-6 pb-7">
       <header className="flex h-9 items-center justify-between">
         <BackLink href="/" />
-        <p className="text-caption font-bold text-accent-strong">Шаг 1 из 2</p>
+        <p className="text-caption font-bold text-accent-strong">Шаг 1 из 3</p>
       </header>
 
       <main className="mt-7 flex flex-col gap-5">
