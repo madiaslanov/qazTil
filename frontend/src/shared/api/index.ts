@@ -1,1 +1,1 @@
-export { request, ApiError, configureAuth } from "./client";
+export { request, requestBlob, ApiError, configureAuth } from "./client";

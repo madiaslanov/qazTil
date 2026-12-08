@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useSessionStore } from "@/entities/session";
+import { resetSpeech } from "@/shared/lib/speech";
 
 /**
  * Выход: забываем токен и весь кэш запросов. Путь, прогресс и уроки
@@ -18,6 +19,7 @@ export function useSignOut() {
   return () => {
     clear();
     queryClient.clear();
+    resetSpeech();
     router.replace("/");
   };
 }

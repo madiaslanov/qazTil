@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
 import { capitalize } from "@/shared/lib/text";
-import { Button } from "@/shared/ui";
+import { Button, SpeakButton } from "@/shared/ui";
 
 const copy = {
   correct: {
@@ -25,6 +25,7 @@ export function AnswerFeedback({
   answer,
   isLast,
   canRetry = true,
+  speakable = true,
   onNext,
   onRetry,
 }: {
@@ -34,6 +35,8 @@ export function AnswerFeedback({
   isLast: boolean;
   /** Повтор недоступен, когда на этом ответе кончились жизни. */
   canRetry?: boolean;
+  /** Озвучивать ли ответ: для списка пар это не нужно. */
+  speakable?: boolean;
   onNext: () => void;
   onRetry: () => void;
 }) {
@@ -75,7 +78,7 @@ export function AnswerFeedback({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 rounded-control bg-surface/65 px-3.75 py-3.25">
+      <div className="flex items-center justify-between gap-3 rounded-control bg-surface/65 px-3.75 py-3.25">
         <div className="flex flex-col gap-0.75">
           <p
             className={cn(
@@ -89,6 +92,7 @@ export function AnswerFeedback({
             {capitalize(answer)}
           </p>
         </div>
+        {speakable && <SpeakButton text={answer.split(" / ")[0]} />}
       </div>
 
       {correct ? (

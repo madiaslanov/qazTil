@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { request } from "@/shared/api";
 
-import type { DailyGoal, Level, Motivation } from "../model/types";
+import type { DailyGoal, Level, Motivation, Voice } from "../model/types";
 
 /** Прогресс против дневной цели, посчитанный в часовом поясе ученика. */
 export type DailyProgress = {
@@ -34,6 +34,8 @@ export type Profile = {
   onboarded: boolean;
   /** Зона IANA, в которой у ученика считается день. */
   timezone: string;
+  /** Голос озвучки, выбирается в профиле. */
+  voice: Voice;
   today: DailyProgress;
 };
 
@@ -42,6 +44,7 @@ export type ProfileUpdate = {
   daily_goal?: DailyGoal;
   level?: Level;
   motivation?: Motivation;
+  voice?: Voice;
 };
 
 export const profileQueries = {
