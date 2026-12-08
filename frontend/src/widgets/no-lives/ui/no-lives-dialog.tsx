@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock3, HeartCrack } from "lucide-react";
+import Link from "next/link";
+import { Clock3, HeartCrack, RotateCcw } from "lucide-react";
 
 import { formatCountdown, useLives } from "@/entities/learner";
 import { Button, Modal } from "@/shared/ui";
@@ -28,7 +29,7 @@ export function NoLivesDialog({
       <div className="flex flex-col gap-2 text-center">
         <p className="text-h1 font-bold text-heading">Жизни закончились</p>
         <p className="text-body-sm text-muted">
-          Сделай паузу или восстанови запас, чтобы продолжить урок сейчас.
+          Подожди новую жизнь или верни её практикой: 8 верных из 10 карточек повторения.
         </p>
       </div>
 
@@ -44,9 +45,11 @@ export function NoLivesDialog({
         </div>
       )}
 
-      {/* Оплаты в приложении пока нет — кнопка из макета ждёт её. */}
-      <Button disabled title="Покупки скоро появятся">
-        Купить 5 жизней · 120 ₸
+      <Button asChild>
+        <Link href="/practice">
+          <RotateCcw className="size-4.5" />
+          Практика без жизней
+        </Link>
       </Button>
 
       <Button variant="ghost" size="sm" onClick={onClose}>
