@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLearnerStore } from "@/entities/learner";
 import { getSessionToken, useSessionStore } from "@/entities/session";
 import { configureAuth } from "@/shared/api";
+import { ServerWake } from "@/widgets/server-wake";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -52,6 +53,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      {children}
+      <ServerWake />
+    </QueryClientProvider>
   );
 }

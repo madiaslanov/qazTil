@@ -5,15 +5,23 @@ import { requestBlob } from "@/shared/api";
  * а запрос идёт с токеном, поэтому <audio src> не подходит: качаем blob сами.
  * Готовые ссылки держим в памяти, чтобы повторный клик не ходил в сеть.
  */
+export type SpeechOptions = {
+  /** Явный голос — прослушивание в настройках. Без него — голос профиля. */
+  voice?: string;
+  /** 0.75 — медленно (🐢). Без него — скорость из профиля. */
+  rate?: number;
+};
+
 const urls = new Map<string, Promise<string>>();
 let current: HTMLAudioElement | null = null;
 
-function load(text: string, voice?: string): Promise<string> {
-  const key = `${voice ?? ""}\u0000${text}`;
+function load(text: string, { voice, rate }: SpeechOptions): Promise<string> {
+  const key = `${voice ?? ""}\u0000${rate ?? ""}\u0000${text}`;
   let url = urls.get(key);
   if (!url) {
     const params = new URLSearchParams({ text });
     if (voice) params.set("voice", voice);
+    if (rate) params.set("rate", String(rate));
     url = requestBlob(`/tts?${params}`).then((blob) => URL.createObjectURL(blob));
     // Ошибку не кэшируем: следующий клик попробует снова.
     url.catch(() => urls.delete(key));
@@ -22,16 +30,13 @@ function load(text: string, voice?: string): Promise<string> {
   return url;
 }
 
-/**
- * Проигрывает фразу. Без voice звучит голос из профиля, с voice — выбранный
- * (прослушивание в настройках). Предыдущая фраза останавливается.
- */
+/** Проигрывает фразу; предыдущая останавливается. onStart — когда пошёл звук. */
 export async function playSpeech(
   text: string,
-  voice?: string,
+  options: SpeechOptions = {},
   onStart?: () => void,
 ): Promise<void> {
-  const url = await load(text, voice);
+  const url = await load(text, options);
   current?.pause();
   const audio = new Audio(url);
   current = audio;
@@ -43,10 +48,15 @@ export async function playSpeech(
   });
 }
 
-/** Сбросить кэш: голос в профиле сменился или вошёл другой ученик. */
-export function resetSpeech() {
+/** Остановить то, что звучит сейчас (выход с экрана, новый шаг). */
+export function stopSpeech() {
   current?.pause();
   current = null;
+}
+
+/** Сбросить кэш: голос или скорость в профиле сменились, вошёл другой ученик. */
+export function resetSpeech() {
+  stopSpeech();
   for (const url of urls.values()) {
     void url.then(URL.revokeObjectURL, () => {});
   }

@@ -4,7 +4,7 @@ import { RegisterForm, GuestGuard } from "@/features/auth";
 import { GoalPicker, useOnboardingDraft } from "@/features/onboarding";
 import { BetaBadge, Logo, Screen } from "@/shared/ui";
 
-/** Шаг 2 из 2: аккаунт и ежедневная цель. */
+/** Шаг 2 из 3: аккаунт и ежедневная цель. */
 export function RegisterPage() {
   const draft = useOnboardingDraft();
 

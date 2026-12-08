@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type {
   Exercise,
   ExerciseAnswer,
+  ExerciseHint,
   ExerciseResult,
 } from "@/entities/exercise";
 import { request } from "@/shared/api";
@@ -50,4 +51,5 @@ export const lessonApi = {
       method: "POST",
       body: JSON.stringify(answer),
     }),
+  hint: (exerciseId: number) => request<ExerciseHint>(`/exercises/${exerciseId}/hint`),
 };

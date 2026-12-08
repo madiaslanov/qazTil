@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Clock3, Heart, HeartCrack } from "lucide-react";
+import { Clock3, Heart, HeartCrack, RotateCcw } from "lucide-react";
 
 import {
   formatCountdown,
@@ -75,9 +75,16 @@ export function LivesOut({ onResume }: { onResume: () => void }) {
       )}
 
       <div className="mt-auto flex w-full flex-col gap-2">
-        <Button onClick={onResume} disabled={!canResume}>
-          {canResume ? "Продолжить урок" : "Ждём новую жизнь"}
-        </Button>
+        {canResume ? (
+          <Button onClick={onResume}>Продолжить урок</Button>
+        ) : (
+          <Button asChild>
+            <Link href="/practice">
+              <RotateCcw className="size-4.5" />
+              Практика без жизней · 8 из 10 вернут жизнь
+            </Link>
+          </Button>
+        )}
         <Button asChild variant="ghost" size="sm">
           <Link href="/learn">Вернуться на путь</Link>
         </Button>

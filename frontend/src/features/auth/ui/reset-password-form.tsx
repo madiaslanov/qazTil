@@ -63,7 +63,7 @@ export function ResetPasswordForm() {
           role="status"
           className="flex items-start gap-3 rounded-control bg-success-soft p-4"
         >
-          <MailCheck className="size-5.5 shrink-0 text-success" />
+          <MailCheck className="size-5.5 shrink-0 text-success-strong" />
           <div className="flex flex-col gap-1">
             <p className="text-body-sm font-extrabold text-primary">
               Восстановление скоро заработает

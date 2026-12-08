@@ -8,7 +8,7 @@ const fieldHintVariants = cva("text-eyebrow font-semibold", {
     tone: {
       muted: "text-muted",
       error: "text-danger",
-      success: "text-success",
+      success: "text-success-strong",
     },
   },
   defaultVariants: { tone: "muted" },

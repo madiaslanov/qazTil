@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { GuestGuard } from "@/features/auth";
+import { pingServer } from "@/shared/api";
 import {
   BetaBadge,
   Button,
@@ -24,6 +25,9 @@ const SWIPE_THRESHOLD = 50;
 
 /** Три слайда приветствия для нового гостя. */
 export function WelcomePage() {
+  // Будим сервер, пока гость читает слайды: к регистрации он уже проснётся.
+  useEffect(() => pingServer(), []);
+
   return (
     <GuestGuard>
       <WelcomeSlides />
@@ -68,7 +72,7 @@ function WelcomeSlides() {
         ) : (
           <Link
             href={NEXT_ROUTE}
-            className="text-caption font-bold text-accent"
+            className="text-caption font-bold text-accent-strong"
           >
             Пропустить
           </Link>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, CircleCheck, Lock, Play } from "lucide-react";
+import { ChevronDown, CircleCheck, Lock, Play, Sparkles } from "lucide-react";
 
 import {
   pathQueries,
@@ -18,16 +18,20 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { Button, Card, Progress, StateNote } from "@/shared/ui";
 
+import { StreakCalendar, WeekXP } from "./activity-cards";
+
 const stateIcons = {
   completed: CircleCheck,
   current: Play,
   locked: Lock,
+  open: Sparkles,
 } as const;
 
 const stateLabels: Record<LessonState, string> = {
   completed: "Пройден",
   current: "Идёт сейчас",
   locked: "Закрыт",
+  open: "По желанию",
 };
 
 function percentOf(done: number, total: number) {
@@ -46,6 +50,7 @@ function defaultUnitId(path: Path): number | null {
 export function ProgressPage() {
   const path = useQuery(pathQueries.all());
   const progress = useQuery(progressQueries.all());
+  const activity = useQuery(progressQueries.activity(42));
   // Что ученик открыл или закрыл сам; остальное решает defaultUnitId.
   const [toggled, setToggled] = useState<Record<number, boolean>>({});
 
@@ -56,11 +61,15 @@ export function ProgressPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-6 pb-8">
       <div>
-        <p className="text-eyebrow font-extrabold uppercase text-muted">
-          Статистика
-        </p>
-        <h1 className="mt-1 text-h3">Твой прогресс</h1>
+        <h1 className="text-h3 text-heading">Прогресс</h1>
       </div>
+
+      {activity.data && (
+        <>
+          <StreakCalendar activity={activity.data} />
+          <WeekXP activity={activity.data} />
+        </>
+      )}
 
       {!failed && !ready && <StateNote text="Считаем попытки…" />}
       {failed && (
@@ -170,7 +179,7 @@ function UnitCard({
                 <Icon
                   className={cn(
                     "size-5 shrink-0",
-                    lesson.state === "completed" && "text-success",
+                    lesson.state === "completed" && "text-success-strong",
                     lesson.state === "current" && "text-primary",
                     lesson.state === "locked" && "text-muted",
                   )}

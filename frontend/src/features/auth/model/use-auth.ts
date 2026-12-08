@@ -45,7 +45,8 @@ export function useAuth() {
       ) {
         createLearner(session.user.email);
       }
-      router.push("/learn");
+      // Новичка ведём на третий шаг онбординга — выбор голоса.
+      router.push(request.mode === "register" ? "/setup/voice" : "/learn");
     },
   });
 

@@ -9,6 +9,9 @@ export type Motivation = "work" | "study" | "life";
 /** Голос Yandex SpeechKit, которым озвучиваются казахские фразы. */
 export type Voice = "amira" | "madi";
 
+/** Скорость озвучки: обычная и медленная (🐢). */
+export type SpeechRate = 1 | 0.75;
+
 /**
  * Локальный прогресс по старым урокам-категориям.
  * Prefs и XP/жизни/стрик живут в Go (/me/profile).

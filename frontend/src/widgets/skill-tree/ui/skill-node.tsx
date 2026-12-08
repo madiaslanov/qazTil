@@ -1,13 +1,14 @@
-import { CircleCheck, Lock, Play } from "lucide-react";
+import { CircleCheck, Lock, Play, Sparkles } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
 
-export type SkillState = "completed" | "current" | "locked";
+export type SkillState = "completed" | "current" | "locked" | "open";
 
 const icons = {
   completed: CircleCheck,
   current: Play,
   locked: Lock,
+  open: Sparkles,
 } as const;
 
 const circles: Record<SkillState, string> = {
@@ -17,18 +18,26 @@ const circles: Record<SkillState, string> = {
     "size-19 border-4 border-surface bg-highlight-strong text-foreground shadow-glow",
   // Светлый кружок легко тонет в фоновых пятнах: белая обводка и тень его держат.
   locked: "size-15.5 border-2 border-surface bg-glow text-black shadow-chip",
+  // Необязательный урок вводного модуля: доступен, но путь не держит.
+  open: "size-15.5 border-2 border-dashed border-primary bg-surface text-primary shadow-chip",
 };
 
-/** Узел пути: пройдено, текущий урок или закрыто. Закрытый не нажимается. */
+/**
+ * Узел пути: пройдено, текущий, необязательный или закрыто. Закрытый
+ * нажимается тоже — и объясняет, почему закрыт (title на тачскрине не видно).
+ */
 export function SkillNode({
   label,
   state,
   onSelect,
+  onLocked,
   className,
 }: {
   label: string;
   state: SkillState;
   onSelect: () => void;
+  /** Нажали на закрытый урок. */
+  onLocked?: () => void;
   className?: string;
 }) {
   const Icon = icons[state];
@@ -37,12 +46,12 @@ export function SkillNode({
   return (
     <button
       type="button"
-      onClick={onSelect}
-      disabled={locked}
+      onClick={locked ? onLocked : onSelect}
+      aria-disabled={locked || undefined}
       aria-current={state === "current" ? "step" : undefined}
-      title={locked ? "Пройди предыдущий урок" : undefined}
+      aria-label={locked ? `${label} — закрыт: пройди предыдущий урок` : undefined}
       className={cn(
-        "group flex flex-col items-center gap-2 outline-none disabled:cursor-not-allowed",
+        "group flex flex-col items-center gap-2 outline-none aria-disabled:cursor-not-allowed",
         state === "current" && "py-2.25",
         className,
       )}

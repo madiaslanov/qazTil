@@ -15,5 +15,7 @@ export { OptionCard } from "./option-card";
 export { PageDots } from "./page-dots";
 export { Progress } from "./progress";
 export { Screen } from "./screen";
+export { Segmented } from "./segmented";
 export { SpeakButton } from "./speak-button";
 export { StateNote } from "./state-note";
+export { Switch } from "./switch";

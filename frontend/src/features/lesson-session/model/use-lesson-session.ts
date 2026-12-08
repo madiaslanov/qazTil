@@ -3,18 +3,41 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { Exercise, ExerciseAnswer, ExerciseResult } from "@/entities/exercise";
+import type {
+  Exercise,
+  ExerciseAnswer,
+  ExerciseHint,
+  ExerciseResult,
+  Verdict,
+} from "@/entities/exercise";
 import { lessonApi, type Lesson } from "@/entities/lesson";
 import { profileQueries } from "@/entities/learner";
 import { pathQueries } from "@/entities/path";
 import { progressQueries } from "@/entities/progress";
 import { ApiError } from "@/shared/api";
+import { stopSpeech } from "@/shared/lib/speech";
+import { playAnswerSound } from "@/shared/lib/ui-sounds";
 
 /** answering — отвечаем; feedback — показан разбор ответа. */
 type Phase = "answering" | "feedback";
 
+/** Ошибка урока для разбора в итоге: задание, ответ ученика и верный. */
+export type LessonMistake = {
+  exerciseId: number;
+  task: string;
+  yours: string;
+  expected: string;
+  /** Казахская фраза для 🔊, если есть. */
+  speak: string | null;
+};
+
+/** Как ученик ответил с первой попытки: для точек на сегментах прогресса. */
+export type StepMark = Verdict | null;
+
 /** Итог урока: то, что накопили ответы сервера за этот проход. */
 export type LessonSummary = {
+  mistakes: LessonMistake[];
+  lessonTitle: string;
   xpEarned: number;
   streak: number;
   streakIncreased: boolean;
@@ -59,7 +82,17 @@ export function useLessonSession(lesson: Lesson) {
   const [turns, setTurns] = useState<DialogueTurn[]>([]);
   const [failed, setFailed] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [marks, setMarks] = useState<StepMark[]>(() => exercises.map(() => null));
+  const [hint, setHint] = useState<ExerciseHint | null>(null);
+  const [hintLoading, setHintLoading] = useState(false);
+  /** Что показать в итоге, если этот ответ окажется ошибкой. */
+  const [pendingMistake, setPendingMistake] = useState<Omit<
+    LessonMistake,
+    "expected"
+  > | null>(null);
   const [summary, setSummary] = useState<LessonSummary>({
+    mistakes: [],
+    lessonTitle: lesson.title_ru,
     xpEarned: 0,
     streak: 0,
     streakIncreased: false,
@@ -80,6 +113,13 @@ export function useLessonSession(lesson: Lesson) {
       setResult(response);
       setLives(response.lives);
       setPhase("feedback");
+      const profile = queryClient.getQueryData(profileQueries.current().queryKey);
+      if (profile?.ui_sounds ?? true) playAnswerSound(response.verdict);
+      if (attempt === 0) {
+        setMarks((current) =>
+          current.map((mark, i) => (i === index ? response.verdict : mark)),
+        );
+      }
       setSummary((current) => ({
         ...current,
         xpEarned: current.xpEarned + response.xp_earned,
@@ -88,6 +128,10 @@ export function useLessonSession(lesson: Lesson) {
         nextLessonId: response.next_lesson_id ?? current.nextLessonId,
         // Первая попытка — attempt 0; повтор очков не добавляет.
         correct: current.correct + (response.correct && attempt === 0 ? 1 : 0),
+        mistakes:
+          response.verdict === "wrong" && attempt === 0 && pendingMistake
+            ? [...current.mistakes, { ...pendingMistake, expected: response.expected }]
+            : current.mistakes,
       }));
       // Жизни и XP в шапке берутся из профиля.
       void queryClient.invalidateQueries({
@@ -107,14 +151,31 @@ export function useLessonSession(lesson: Lesson) {
   });
 
   const submit = useCallback(
-    (body: ExerciseAnswer) => {
+    (body: ExerciseAnswer, mistake: Omit<LessonMistake, "expected">) => {
       if (phase !== "answering" || answer.isPending) return;
-      answer.mutate(body);
+      setPendingMistake(mistake);
+      answer.mutate({ ...body, hint_used: hint !== null || undefined });
     },
-    [answer, phase],
+    [answer, hint, phase],
   );
 
+  /** Подсказка: одна на упражнение, ответ после неё даёт половину XP. */
+  const requestHint = useCallback(async () => {
+    if (!step || hint || hintLoading || phase !== "answering") return null;
+    setHintLoading(true);
+    try {
+      const data = await lessonApi.hint(step.id);
+      setHint(data);
+      return data;
+    } catch {
+      return null;
+    } finally {
+      setHintLoading(false);
+    }
+  }, [hint, hintLoading, phase, step]);
+
   const retry = useCallback(() => {
+    stopSpeech();
     setSelected(null);
     setResult(null);
     setAttempt((value) => value + 1);
@@ -141,9 +202,11 @@ export function useLessonSession(lesson: Lesson) {
         },
       ]);
     }
+    stopSpeech();
     setSelected(null);
     setResult(null);
     setAttempt(0);
+    setHint(null);
     setPhase("answering");
 
     if (index + 1 >= total) {
@@ -165,7 +228,7 @@ export function useLessonSession(lesson: Lesson) {
 
   /** Для выбора подсвечиваем верный вариант по тексту из expected. */
   const correctIndex =
-    checked && step?.kind === "choice"
+    checked && (step?.kind === "choice" || step?.kind === "listen_choice")
       ? step.options.findIndex((option) => option.text === result?.expected)
       : -1;
 
@@ -185,6 +248,10 @@ export function useLessonSession(lesson: Lesson) {
     result: checked ? result : null,
     checking: answer.isPending,
     isLast: index + 1 >= total,
+    marks,
+    hint,
+    hintLoading,
+    requestHint,
     summary,
     select: setSelected,
     submit,
