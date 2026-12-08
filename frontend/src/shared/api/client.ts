@@ -1,5 +1,7 @@
 import { API_URL } from "@/shared/config/env";
 
+import { trackRequest } from "./server-status";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -51,13 +53,20 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-    });
+    response = await trackRequest(
+      fetch(`${API_URL}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+      }),
+    );
   } catch {
-    throw new ApiError("сервер недоступен", 0);
+    throw new ApiError(
+      typeof navigator !== "undefined" && !navigator.onLine
+        ? "Нет интернета — проверь подключение"
+        : "Сервер не отвечает — попробуй ещё раз",
+      0,
+    );
   }
 
   if (!response.ok) {
