@@ -85,7 +85,7 @@ export function StreakCalendar({ activity }: { activity: Activity }) {
         </div>
       </div>
 
-      <div role="grid" aria-label={`Календарь занятий, ${MONTHS[month]}`} className="grid grid-cols-7 gap-1">
+      <div role="grid" aria-label={`Календарь занятий, ${MONTHS[month]}`} className="grid grid-cols-7 gap-x-1 gap-y-1.5">
         {WEEKDAYS.map((day) => (
           <span key={day} className="text-center text-micro font-bold text-muted">
             {day}
@@ -104,7 +104,8 @@ export function StreakCalendar({ activity }: { activity: Activity }) {
               aria-label={label}
               title={label}
               className={cn(
-                "flex h-9 items-center justify-center rounded-control text-caption tabular-nums",
+                // Квадрат, а не растянутая плашка: ширина колонки на телефоне ~44 px.
+                "mx-auto flex aspect-square w-full max-w-10 items-center justify-center rounded-chip text-caption tabular-nums",
                 cell.lessons > 0
                   ? "bg-streak font-extrabold text-white"
                   : cell.xp > 0
@@ -112,7 +113,7 @@ export function StreakCalendar({ activity }: { activity: Activity }) {
                     : future
                       ? "text-muted/60"
                       : "text-muted",
-                cell.date === today.date && "ring-2 ring-primary",
+                cell.date === today.date && "ring-2 ring-primary ring-offset-1 ring-offset-surface",
               )}
             >
               {Number(cell.date.slice(8))}
@@ -124,7 +125,7 @@ export function StreakCalendar({ activity }: { activity: Activity }) {
   );
 }
 
-type WeekPoint = { date: string; day: string; xp: number; met: boolean };
+type WeekPoint = { date: string; day: string; xp: number; met: boolean; today: boolean };
 
 function WeekTooltip({ active, payload }: TooltipContentProps) {
   const point = payload?.[0]?.payload as WeekPoint | undefined;
@@ -145,7 +146,9 @@ export function WeekXP({ activity }: { activity: Activity }) {
     day: weekday(day.date),
     xp: day.xp,
     met: goal > 0 && day.xp >= goal,
+    today: false,
   }));
+  if (data.length) data[data.length - 1].today = true;
   const total = data.reduce((sum, point) => sum + point.xp, 0);
   const top = Math.max(goal, ...data.map((point) => point.xp), 5);
 
@@ -160,17 +163,29 @@ export function WeekXP({ activity }: { activity: Activity }) {
       <BarChart
         responsive
         data={data}
-        style={{ width: "100%", height: 150 }}
-        margin={{ top: 18, right: 4, bottom: 0, left: 4 }}
+        style={{ width: "100%", height: 180 }}
+        margin={{ top: 20, right: 4, bottom: 0, left: 4 }}
+        barCategoryGap="22%"
         accessibilityLayer
       >
         <XAxis
           dataKey="day"
           axisLine={{ stroke: CHART.line }}
           tickLine={false}
-          tick={{ fill: CHART.axis, fontSize: 11 }}
+          tick={({ x, y, payload, index }) => (
+            <text
+              x={x}
+              y={Number(y) + 12}
+              textAnchor="middle"
+              fontSize={11}
+              fontWeight={data[index]?.today ? 800 : 500}
+              fill={data[index]?.today ? CHART.goalMet : CHART.axis}
+            >
+              {payload.value}
+            </text>
+          )}
         />
-        <YAxis hide domain={[0, top]} />
+        <YAxis hide domain={[0, Math.ceil(top * 1.15)]} />
         <Tooltip content={WeekTooltip} cursor={{ fill: "rgb(19 40 61 / 0.05)" }} />
         {goal > 0 && (
           <ReferenceLine
@@ -180,9 +195,13 @@ export function WeekXP({ activity }: { activity: Activity }) {
             label={{ value: "цель", position: "insideTopLeft", fill: CHART.axis, fontSize: 11 }}
           />
         )}
-        <Bar dataKey="xp" radius={[6, 6, 2, 2]} maxBarSize={28} isAnimationActive={false}>
+        {/* Пустой день — тонкий серый «пенёк», чтобы неделя читалась целиком. */}
+        <Bar dataKey="xp" radius={[6, 6, 6, 6]} maxBarSize={30} minPointSize={4} isAnimationActive={false}>
           {data.map((point) => (
-            <Cell key={point.date} fill={point.met ? CHART.goalMet : CHART.below} />
+            <Cell
+              key={point.date}
+              fill={point.xp === 0 ? CHART.line : point.met ? CHART.goalMet : CHART.below}
+            />
           ))}
           <LabelList
             dataKey="xp"
