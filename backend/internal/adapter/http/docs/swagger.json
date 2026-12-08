@@ -1010,6 +1010,31 @@
                 }
             }
         },
+        "/review/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "shelves: new (ещё не отвечали), 1d, 3d, 7d, 14d — сколько фраз вернётся через столько дней. recent — последние фразы из уроков и словаря.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "review"
+                ],
+                "summary": "Сводка повторения: коробки памяти и последние фразы",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReviewSummary"
+                        }
+                    }
+                }
+            }
+        },
         "/review/words": {
             "get": {
                 "security": [
@@ -2665,6 +2690,80 @@
                 "word_id": {
                     "type": "integer",
                     "example": 3
+                }
+            }
+        },
+        "ReviewLine": {
+            "type": "object",
+            "properties": {
+                "box": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "due_at": {
+                    "type": "string"
+                },
+                "item_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "kazakh": {
+                    "type": "string",
+                    "example": "Бір шай, өтінемін"
+                },
+                "russian": {
+                    "type": "string",
+                    "example": "Один чай, пожалуйста"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "mistake",
+                        "near",
+                        "word"
+                    ],
+                    "example": "mistake"
+                }
+            }
+        },
+        "ReviewShelf": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "key": {
+                    "type": "string",
+                    "enum": [
+                        "new",
+                        "1d",
+                        "3d",
+                        "7d",
+                        "14d"
+                    ],
+                    "example": "3d"
+                }
+            }
+        },
+        "ReviewSummary": {
+            "type": "object",
+            "properties": {
+                "recent": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReviewLine"
+                    }
+                },
+                "shelves": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReviewShelf"
+                    }
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 42
                 }
             }
         },

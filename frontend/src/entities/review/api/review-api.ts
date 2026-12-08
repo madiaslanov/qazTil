@@ -6,6 +6,7 @@ import type {
   ReviewAnswer,
   ReviewDue,
   ReviewResult,
+  ReviewSummary,
   WordStatus,
 } from "../model/types";
 
@@ -22,6 +23,11 @@ export const reviewQueries = {
     queryOptions({
       queryKey: ["review", "count"],
       queryFn: async () => (await request<ReviewDue>("/review/due?limit=1")).due_count,
+    }),
+  summary: () =>
+    queryOptions({
+      queryKey: ["review", "summary"],
+      queryFn: () => request<ReviewSummary>("/review/summary"),
     }),
   words: () =>
     queryOptions({

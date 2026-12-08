@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -172,6 +173,9 @@ type ReviewRepository interface {
 	Practice(ctx context.Context, userID int64) (PracticeScore, error)
 	// EarnLife adds one life if the practice allows it.
 	EarnLife(ctx context.Context, userID int64, now time.Time) (LearnerStats, error)
+	// Summary counts items per shelf (new = never answered, then by box) and
+	// lists the latest items, newest first.
+	Summary(ctx context.Context, userID int64, recent int) (ReviewSummary, error)
 }
 
 func (s ReviewSource) Valid() bool {
@@ -180,4 +184,76 @@ func (s ReviewSource) Valid() bool {
 		return true
 	}
 	return false
+}
+
+// Gloss is a review item as a pair of lines: the Kazakh phrase and its
+// Russian meaning, for the list on the review screen.
+type Gloss struct {
+	Kazakh  string
+	Russian string
+}
+
+// ExerciseGloss pulls the Kazakh line and its meaning out of a lesson
+// exercise. Match exercises have no single line and return false.
+func ExerciseGloss(exercise Exercise) (Gloss, bool) {
+	payload, err := exercise.DecodePayload()
+	if err != nil {
+		return Gloss{}, false
+	}
+	text := itemText(payload.Tiles)
+	optionText := itemText(payload.Options)
+	switch exercise.Kind {
+	case ExerciseChoice:
+		return Gloss{Kazakh: optionText[exercise.Answer], Russian: exercise.Prompt}, optionText[exercise.Answer] != ""
+	case ExerciseListenChoice:
+		return Gloss{Kazakh: payload.Audio, Russian: optionText[exercise.Answer]}, payload.Audio != ""
+	case ExerciseListenAssemble:
+		return Gloss{Kazakh: payload.Audio}, payload.Audio != ""
+	case ExerciseAssemble:
+		var order []string
+		if json.Unmarshal([]byte(exercise.Answer), &order) != nil {
+			return Gloss{}, false
+		}
+		words := make([]string, 0, len(order))
+		for _, id := range order {
+			words = append(words, text[id])
+		}
+		ru := strings.TrimSuffix(strings.TrimPrefix(exercise.Prompt, "Соберите: «"), "»")
+		return Gloss{Kazakh: capitalizeFirst(strings.Join(words, " ")), Russian: ru}, len(words) > 0
+	case ExerciseDialogue:
+		var variants [][]string
+		if json.Unmarshal([]byte(exercise.Answer), &variants) != nil || len(variants) == 0 {
+			return Gloss{}, false
+		}
+		words := make([]string, 0, len(variants[0]))
+		for _, id := range variants[0] {
+			words = append(words, text[id])
+		}
+		return Gloss{Kazakh: capitalizeFirst(strings.Join(words, " ")), Russian: payload.Goal}, true
+	case ExerciseTranslate:
+		return Gloss{Kazakh: exercise.Answer, Russian: exercise.Prompt}, true
+	}
+	return Gloss{}, false
+}
+
+func capitalizeFirst(line string) string {
+	runes := []rune(line)
+	if len(runes) == 0 {
+		return line
+	}
+	return strings.ToUpper(string(runes[0])) + string(runes[1:])
+}
+
+// ReviewShelf is one bar of the «memory boxes» chart on the review screen.
+type ReviewShelf struct {
+	Key   string // new, 1d, 3d, 7d, 14d
+	Count int
+}
+
+// ReviewSummary backs the review screen: how many items sit in each box and
+// the latest items from lessons.
+type ReviewSummary struct {
+	Total   int
+	Shelves []ReviewShelf
+	Recent  []ReviewItem
 }

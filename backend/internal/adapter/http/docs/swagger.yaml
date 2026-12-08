@@ -815,6 +815,59 @@ definitions:
         example: 3
         type: integer
     type: object
+  ReviewLine:
+    properties:
+      box:
+        example: 1
+        type: integer
+      due_at:
+        type: string
+      item_id:
+        example: 12
+        type: integer
+      kazakh:
+        example: Бір шай, өтінемін
+        type: string
+      russian:
+        example: Один чай, пожалуйста
+        type: string
+      source:
+        enum:
+        - mistake
+        - near
+        - word
+        example: mistake
+        type: string
+    type: object
+  ReviewShelf:
+    properties:
+      count:
+        example: 8
+        type: integer
+      key:
+        enum:
+        - new
+        - 1d
+        - 3d
+        - 7d
+        - 14d
+        example: 3d
+        type: string
+    type: object
+  ReviewSummary:
+    properties:
+      recent:
+        items:
+          $ref: '#/definitions/ReviewLine'
+        type: array
+      shelves:
+        items:
+          $ref: '#/definitions/ReviewShelf'
+        type: array
+      total:
+        example: 42
+        type: integer
+    type: object
   ReviewWordRequest:
     properties:
       word_id:
@@ -1731,6 +1784,22 @@ paths:
       security:
       - BearerAuth: []
       summary: Карточки повторения, которые пора повторить
+      tags:
+      - review
+  /review/summary:
+    get:
+      description: 'shelves: new (ещё не отвечали), 1d, 3d, 7d, 14d — сколько фраз
+        вернётся через столько дней. recent — последние фразы из уроков и словаря.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewSummary'
+      security:
+      - BearerAuth: []
+      summary: 'Сводка повторения: коробки памяти и последние фразы'
       tags:
       - review
   /review/words:

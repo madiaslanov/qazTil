@@ -446,3 +446,23 @@ type HintResponse struct {
 	FirstTileID    string `json:"first_tile_id,omitempty" example:"t3"`
 	FirstLetter    string `json:"first_letter,omitempty" example:"Р"`
 } // @name Hint
+
+type ReviewShelfResponse struct {
+	Key   string `json:"key" example:"3d" enums:"new,1d,3d,7d,14d"`
+	Count int    `json:"count" example:"8"`
+} // @name ReviewShelf
+
+type ReviewLineResponse struct {
+	ItemID  int64     `json:"item_id" example:"12"`
+	Source  string    `json:"source" example:"mistake" enums:"mistake,near,word"`
+	Box     int       `json:"box" example:"1"`
+	DueAt   time.Time `json:"due_at"`
+	Kazakh  string    `json:"kazakh" example:"Бір шай, өтінемін"`
+	Russian string    `json:"russian" example:"Один чай, пожалуйста"`
+} // @name ReviewLine
+
+type ReviewSummaryResponse struct {
+	Total   int                   `json:"total" example:"42"`
+	Shelves []ReviewShelfResponse `json:"shelves"`
+	Recent  []ReviewLineResponse  `json:"recent"`
+} // @name ReviewSummary

@@ -208,3 +208,66 @@ func (r *ReviewRepo) EarnLife(ctx context.Context, userID int64, now time.Time) 
 	}
 	return stats, nil
 }
+
+// Summary splits review items into shelves for the «memory boxes» chart:
+// new (never answered in review), then 1 / 3 / 7 days by box, and 14+ for the
+// last two boxes. Recent lists the newest items.
+func (r *ReviewRepo) Summary(ctx context.Context, userID int64, recent int) (domain.ReviewSummary, error) {
+	out := domain.ReviewSummary{Shelves: []domain.ReviewShelf{
+		{Key: "new"}, {Key: "1d"}, {Key: "3d"}, {Key: "7d"}, {Key: "14d"},
+	}}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT
+			CASE
+				WHEN NOT EXISTS (SELECT 1 FROM review_answers a WHERE a.item_id = i.id) THEN 'new'
+				WHEN i.box = 1 THEN '1d'
+				WHEN i.box = 2 THEN '3d'
+				WHEN i.box = 3 THEN '7d'
+				ELSE '14d'
+			END AS shelf,
+			COUNT(*)
+		FROM review_items i
+		WHERE i.user_id = $1
+		GROUP BY 1`, userID)
+	if err != nil {
+		return domain.ReviewSummary{}, err
+	}
+	counts := map[string]int{}
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			rows.Close()
+			return domain.ReviewSummary{}, err
+		}
+		counts[key] = n
+		out.Total += n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return domain.ReviewSummary{}, err
+	}
+	for i := range out.Shelves {
+		out.Shelves[i].Count = counts[out.Shelves[i].Key]
+	}
+
+	items, err := r.db.QueryContext(ctx, `
+		SELECT `+reviewColumns+`
+		FROM review_items
+		WHERE user_id = $1
+		ORDER BY created_at DESC, id DESC
+		LIMIT $2`, userID, recent)
+	if err != nil {
+		return domain.ReviewSummary{}, err
+	}
+	defer items.Close()
+	out.Recent = []domain.ReviewItem{}
+	for items.Next() {
+		item, err := scanReview(items)
+		if err != nil {
+			return domain.ReviewSummary{}, err
+		}
+		out.Recent = append(out.Recent, item)
+	}
+	return out, items.Err()
+}
