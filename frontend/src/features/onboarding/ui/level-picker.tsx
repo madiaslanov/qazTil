@@ -47,7 +47,7 @@ export function LevelPicker({
               <span
                 className={cn(
                   "text-micro uppercase",
-                  selected ? "text-success" : "text-muted",
+                  selected ? "text-success-strong" : "text-muted",
                 )}
               >
                 {selected ? "Выбрано" : level.note}

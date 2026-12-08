@@ -170,7 +170,7 @@ function UnitCard({
                 <Icon
                   className={cn(
                     "size-5 shrink-0",
-                    lesson.state === "completed" && "text-success",
+                    lesson.state === "completed" && "text-success-strong",
                     lesson.state === "current" && "text-primary",
                     lesson.state === "locked" && "text-muted",
                   )}

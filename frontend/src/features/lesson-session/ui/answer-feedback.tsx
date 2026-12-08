@@ -83,7 +83,7 @@ export function AnswerFeedback({
           <p
             className={cn(
               "text-nano font-extrabold uppercase",
-              correct ? "text-success" : "text-danger",
+              correct ? "text-success-strong" : "text-danger",
             )}
           >
             {text.note}

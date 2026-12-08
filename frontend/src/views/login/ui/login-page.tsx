@@ -12,7 +12,7 @@ export function LoginPage() {
       <Screen className="px-gutter pt-6 pb-7">
         <header className="flex h-9 items-center justify-between">
           <BackLink href="/" />
-          <Link href="/setup" className="text-caption font-bold text-accent">
+          <Link href="/setup" className="text-caption font-bold text-accent-strong">
             Регистрация
           </Link>
         </header>

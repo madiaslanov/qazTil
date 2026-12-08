@@ -37,7 +37,7 @@ export function UnitBanner({
         <p
           className={cn(
             "text-micro font-extrabold uppercase",
-            state === "open" ? "text-accent" : "text-muted",
+            state === "open" ? "text-accent-strong" : "text-muted",
           )}
         >
           Модуль {number} {eyebrows[state]}

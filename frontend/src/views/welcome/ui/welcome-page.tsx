@@ -68,7 +68,7 @@ function WelcomeSlides() {
         ) : (
           <Link
             href={NEXT_ROUTE}
-            className="text-caption font-bold text-accent"
+            className="text-caption font-bold text-accent-strong"
           >
             Пропустить
           </Link>

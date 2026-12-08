@@ -44,7 +44,7 @@ function GuestSetup() {
     <Screen className="px-gutter pt-6 pb-7">
       <header className="flex h-9 items-center justify-between">
         <BackLink href="/" />
-        <p className="text-caption font-bold text-accent">Шаг 1 из 2</p>
+        <p className="text-caption font-bold text-accent-strong">Шаг 1 из 2</p>
       </header>
 
       <main className="mt-7 flex flex-col gap-5">
@@ -114,7 +114,7 @@ function SetupForm(initial: {
   return (
     <Screen className="px-gutter pt-6 pb-7">
       <header className="flex h-9 items-center justify-between">
-        <p className="text-caption font-bold text-accent">Настройка маршрута</p>
+        <p className="text-caption font-bold text-accent-strong">Настройка маршрута</p>
       </header>
 
       <main className="mt-7 flex flex-col gap-5">

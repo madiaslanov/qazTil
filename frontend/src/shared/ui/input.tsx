@@ -10,7 +10,7 @@ const fieldVariants = cva(
       status: {
         default: "border border-line focus-within:border-primary",
         error: "border-2 border-danger [&_svg]:text-danger",
-        success: "border-2 border-success [&_svg]:text-success",
+        success: "border-2 border-success [&_svg]:text-success-strong",
       },
     },
     defaultVariants: { status: "default" },

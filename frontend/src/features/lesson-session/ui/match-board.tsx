@@ -64,7 +64,7 @@ export function MatchBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="flex items-center gap-1.5 text-micro font-bold text-success">
+      <p className="flex items-center gap-1.5 text-micro font-bold text-success-strong">
         <span aria-hidden className="size-1.5 rounded-full bg-success" />
         {pairs.length} {plural(pairs.length)}
       </p>

@@ -28,13 +28,13 @@ export function BottomNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex min-w-12 flex-col items-center gap-1 text-nano",
-              active ? "font-bold text-accent" : "font-medium text-muted",
+              active ? "font-bold text-accent-strong" : "font-medium text-muted",
             )}
           >
             <Icon
               className={cn(
                 "size-5.25",
-                active ? "text-accent" : "text-foreground",
+                active ? "text-accent-strong" : "text-foreground",
               )}
             />
             {label}

@@ -8,7 +8,7 @@ function Eyebrow({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="eyebrow"
       className={cn(
-        "text-eyebrow font-extrabold text-accent uppercase",
+        "text-eyebrow font-extrabold text-accent-strong uppercase",
         className,
       )}
       {...props}
