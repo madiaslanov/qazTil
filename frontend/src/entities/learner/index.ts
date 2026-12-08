@@ -4,6 +4,7 @@ export type {
   LearnerPrefs,
   Level,
   Motivation,
+  Voice,
 } from "./model/types";
 export { LIFE_REGEN_MS, MAX_LIVES } from "./model/types";
 export {

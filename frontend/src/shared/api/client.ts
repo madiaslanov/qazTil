@@ -30,6 +30,20 @@ export function configureAuth(bridge: AuthBridge) {
 
 /** Единственная точка запросов к Go API: JSON туда, JSON обратно. */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await send(path, init);
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+/** Бинарный ответ (аудио озвучки) с тем же токеном и разбором ошибок. */
+export async function requestBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const response = await send(path, init);
+  return response.blob();
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const token = auth.getToken();
   const headers = new Headers(init?.headers);
   if (init?.body) headers.set("Content-Type", "application/json");
@@ -56,8 +70,5 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body.error === "string" ? body.error : "ошибка запроса";
     throw new ApiError(message, response.status);
   }
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return (await response.json()) as T;
+  return response;
 }

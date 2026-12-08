@@ -261,6 +261,7 @@ export function LessonSession({
           answer={session.result.expected}
           isLast={session.isLast && !failedNow}
           canRetry={!failedNow}
+          speakable={step.kind !== "match"}
           onNext={session.next}
           onRetry={session.retry}
         />

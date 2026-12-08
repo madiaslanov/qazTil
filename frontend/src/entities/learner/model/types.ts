@@ -6,6 +6,9 @@ export type Level = "A0" | "A1" | "A2";
 /** Зачем ученику казахский — подбираем темы уроков. */
 export type Motivation = "work" | "study" | "life";
 
+/** Голос Yandex SpeechKit, которым озвучиваются казахские фразы. */
+export type Voice = "amira" | "madi";
+
 /**
  * Локальный прогресс по старым урокам-категориям.
  * Prefs и XP/жизни/стрик живут в Go (/me/profile).
