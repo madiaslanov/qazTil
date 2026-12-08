@@ -320,15 +320,24 @@ type ProfileResponse struct {
 	Timezone string `json:"timezone" example:"Asia/Almaty"`
 	// Voice reads Kazakh phrases aloud in lessons.
 	Voice string `json:"voice" example:"amira" enums:"madi,amira"`
+	// SpeechRate is how fast phrases are read: 1 or 0.75.
+	SpeechRate float64 `json:"speech_rate" example:"1" enums:"1,0.75"`
+	// Autoplay reads an exercise prompt aloud when it opens.
+	Autoplay bool `json:"autoplay" example:"false"`
+	// UISounds plays short sounds for right and wrong answers.
+	UISounds bool `json:"ui_sounds" example:"true"`
 	// Today is progress against the daily goal. The app reads the profile and
 	// nothing else, so the goal has to travel with it.
 	Today DailyResponse `json:"today"`
 } // @name ProfileResponse
 
 type ProfileUpdateRequest struct {
-	DisplayName *string `json:"display_name,omitempty" example:"Айдана"`
-	DailyGoal   *int    `json:"daily_goal,omitempty" example:"15"`
-	Level       *string `json:"level,omitempty" example:"A1" enums:"A0,A1,A2"`
-	Motivation  *string `json:"motivation,omitempty" example:"work" enums:"work,study,life"`
-	Voice       *string `json:"voice,omitempty" example:"madi" enums:"madi,amira"`
+	DisplayName *string  `json:"display_name,omitempty" example:"Айдана"`
+	DailyGoal   *int     `json:"daily_goal,omitempty" example:"15"`
+	Level       *string  `json:"level,omitempty" example:"A1" enums:"A0,A1,A2"`
+	Motivation  *string  `json:"motivation,omitempty" example:"work" enums:"work,study,life"`
+	Voice       *string  `json:"voice,omitempty" example:"madi" enums:"madi,amira"`
+	SpeechRate  *float64 `json:"speech_rate,omitempty" example:"0.75" enums:"1,0.75"`
+	Autoplay    *bool    `json:"autoplay,omitempty" example:"true"`
+	UISounds    *bool    `json:"ui_sounds,omitempty" example:"false"`
 } // @name ProfileUpdateRequest

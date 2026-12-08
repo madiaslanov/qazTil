@@ -15,6 +15,7 @@ import (
 // @Security BearerAuth
 // @Param text query string true "Фраза, до 200 символов"
 // @Param voice query string false "Голос" Enums(madi, amira)
+// @Param rate query number false "Скорость: 1 или 0.75 (по умолчанию из профиля)"
 // @Success 200 {file} binary
 // @Failure 400 {object} ErrorResponse
 // @Failure 401 {object} ErrorResponse
@@ -27,7 +28,16 @@ func (a *API) Speak(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	speech, err := a.speech.Speak(r.Context(), userID, query.Get("text"), domain.Voice(query.Get("voice")))
+	var rate float64
+	if raw := query.Get("rate"); raw != "" {
+		parsed, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			writeErr(w, domain.ErrInvalid)
+			return
+		}
+		rate = parsed
+	}
+	speech, err := a.speech.Speak(r.Context(), userID, query.Get("text"), domain.Voice(query.Get("voice")), rate)
 	if err != nil {
 		writeErr(w, err)
 		return

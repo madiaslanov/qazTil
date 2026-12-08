@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,12 +35,15 @@ func NewTTS(apiKey, folderID string) *TTS {
 	}
 }
 
-func (t *TTS) Synthesize(ctx context.Context, text string, voice domain.Voice) (domain.Speech, error) {
+func (t *TTS) Synthesize(ctx context.Context, text string, voice domain.Voice, rate float64) (domain.Speech, error) {
 	form := url.Values{
 		"text":   {text},
 		"lang":   {"kk-KZ"},
 		"voice":  {string(voice)},
 		"format": {"mp3"},
+	}
+	if rate > 0 && rate != 1 {
+		form.Set("speed", strconv.FormatFloat(rate, 'f', 2, 64))
 	}
 	if t.folderID != "" {
 		form.Set("folderId", t.folderID)

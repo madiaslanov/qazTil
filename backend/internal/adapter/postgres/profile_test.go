@@ -45,6 +45,9 @@ func TestProfilePrefsRoundTrip(t *testing.T) {
 		Motivation: domain.MotivationStudy,
 		Timezone:   "Asia/Almaty",
 		Voice:      domain.VoiceMadi,
+		SpeechRate: domain.SpeechRateSlow,
+		Autoplay:   true,
+		UISounds:   false,
 	}
 	// Сохранение без флага — это регистрация: настройки легли, но выбора
 	// ученик не делал.

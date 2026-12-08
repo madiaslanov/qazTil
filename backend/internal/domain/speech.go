@@ -25,6 +25,17 @@ func (v Voice) Valid() bool {
 	return false
 }
 
+// Speech rates the settings offer: normal and slow for listening practice.
+const (
+	SpeechRateNormal = 1.0
+	SpeechRateSlow   = 0.75
+)
+
+// ValidSpeechRate reports whether the rate is one the app offers.
+func ValidSpeechRate(rate float64) bool {
+	return rate == SpeechRateNormal || rate == SpeechRateSlow
+}
+
 // MaxSpeechRunes caps one synthesis request. Lesson answers are short phrases;
 // the cap keeps the endpoint from becoming a free general-purpose TTS.
 const MaxSpeechRunes = 200
@@ -40,7 +51,7 @@ type Speech struct {
 
 // SpeechSynthesizer turns Kazakh text into audio.
 type SpeechSynthesizer interface {
-	Synthesize(ctx context.Context, text string, voice Voice) (Speech, error)
+	Synthesize(ctx context.Context, text string, voice Voice, rate float64) (Speech, error)
 }
 
 // SpeechCache keeps synthesized audio so each phrase is paid for once.

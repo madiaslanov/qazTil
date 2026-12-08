@@ -30,10 +30,11 @@ func (r *ProfileRepo) Get(ctx context.Context, userID int64) (domain.ProfilePref
 	var level, motivation, voice string
 	var onboardedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		SELECT daily_goal, level, motivation, timezone, voice, onboarded_at
+		SELECT daily_goal, level, motivation, timezone, voice, speech_rate, autoplay, ui_sounds, onboarded_at
 		FROM learner_profiles
 		WHERE user_id = $1`, userID).
-		Scan(&prefs.DailyGoal, &level, &motivation, &prefs.Timezone, &voice, &onboardedAt)
+		Scan(&prefs.DailyGoal, &level, &motivation, &prefs.Timezone, &voice,
+			&prefs.SpeechRate, &prefs.Autoplay, &prefs.UISounds, &onboardedAt)
 	if err != nil {
 		return domain.ProfilePrefs{}, mapErr(err)
 	}
@@ -58,21 +59,30 @@ func (r *ProfileRepo) Save(ctx context.Context, userID int64, prefs domain.Profi
 	if voice == "" {
 		voice = domain.DefaultVoice
 	}
+	rate := prefs.SpeechRate
+	if rate == 0 {
+		rate = domain.SpeechRateNormal
+	}
 	var stamp any
 	if prefs.Onboarded {
 		stamp = time.Now().UTC()
 	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO learner_profiles (user_id, daily_goal, level, motivation, timezone, voice, onboarded_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO learner_profiles (user_id, daily_goal, level, motivation, timezone, voice,
+			speech_rate, autoplay, ui_sounds, onboarded_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (user_id) DO UPDATE
 		SET daily_goal = EXCLUDED.daily_goal,
 		    level = EXCLUDED.level,
 		    motivation = EXCLUDED.motivation,
 		    timezone = EXCLUDED.timezone,
 		    voice = EXCLUDED.voice,
+		    speech_rate = EXCLUDED.speech_rate,
+		    autoplay = EXCLUDED.autoplay,
+		    ui_sounds = EXCLUDED.ui_sounds,
 		    onboarded_at = COALESCE(learner_profiles.onboarded_at, EXCLUDED.onboarded_at)`,
-		userID, prefs.DailyGoal, string(prefs.Level), string(prefs.Motivation), timezone, string(voice), stamp)
+		userID, prefs.DailyGoal, string(prefs.Level), string(prefs.Motivation), timezone, string(voice),
+		rate, prefs.Autoplay, prefs.UISounds, stamp)
 	return err
 }
 

@@ -16,6 +16,9 @@ type ProfileUpdate struct {
 	Level       *domain.Level
 	Motivation  *domain.Motivation
 	Voice       *domain.Voice
+	SpeechRate  *float64
+	Autoplay    *bool
+	UISounds    *bool
 }
 
 // ProfileService reads and updates the learner profile shown on /profile.
@@ -90,6 +93,18 @@ func (s *ProfileService) Update(ctx context.Context, userID int64, patch Profile
 			return domain.Profile{}, domain.ErrInvalid
 		}
 		prefs.Voice = *patch.Voice
+	}
+	if patch.SpeechRate != nil {
+		if !domain.ValidSpeechRate(*patch.SpeechRate) {
+			return domain.Profile{}, domain.ErrInvalid
+		}
+		prefs.SpeechRate = *patch.SpeechRate
+	}
+	if patch.Autoplay != nil {
+		prefs.Autoplay = *patch.Autoplay
+	}
+	if patch.UISounds != nil {
+		prefs.UISounds = *patch.UISounds
 	}
 	if !prefs.Valid() {
 		return domain.Profile{}, domain.ErrInvalid

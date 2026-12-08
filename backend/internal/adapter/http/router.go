@@ -84,7 +84,12 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		MaxAge:           300,
 	}))
 
-	r.Get("/health", healthHandler(ready))
+	// /health — живость процесса без базы: им фронт будит уснувший Render,
+	// и он же служит health check. /ready проверяет ещё и базу.
+	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/ready", healthHandler(ready))
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/auth", func(r chi.Router) {

@@ -207,3 +207,10 @@ HAVING COUNT(DISTINCT a.exercise_id) = (
     SELECT COUNT(*) FROM exercises x WHERE x.lesson_id = e.lesson_id
 )
 ON CONFLICT (user_id, lesson_id) DO NOTHING;
+
+-- Настройки звука: скорость озвучки, автопроигрывание задания, звуки ответа.
+ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS speech_rate DOUBLE PRECISION NOT NULL DEFAULT 1;
+
+ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS autoplay BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS ui_sounds BOOLEAN NOT NULL DEFAULT true;
