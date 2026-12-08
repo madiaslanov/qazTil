@@ -15,7 +15,18 @@ const (
 	// line and the learner builds the reply from word tiles. It is checked
 	// like an assemble exercise.
 	ExerciseDialogue = "dialogue"
+	// ExerciseListenChoice plays a Kazakh line aloud; the learner picks its
+	// Russian meaning. The text stays hidden until the learner asks for it.
+	ExerciseListenChoice = "listen_choice"
+	// ExerciseListenAssemble plays a Kazakh line; the learner builds it from
+	// tiles by ear. It is checked like an assemble exercise.
+	ExerciseListenAssemble = "listen_assemble"
 )
+
+// IsListening reports whether the exercise is played aloud rather than read.
+func IsListening(kind string) bool {
+	return kind == ExerciseListenChoice || kind == ExerciseListenAssemble
+}
 
 // Unit is a course block built around one situation.
 type Unit struct {

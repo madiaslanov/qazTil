@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/madiaslanov/qazTil/internal/domain"
 )
 
 // Тест читает сид так, как его отдаст API, и проверяет то, что в тексте
@@ -21,8 +23,9 @@ func TestCourseContentIsConsistent(t *testing.T) {
 		}
 
 		for _, lesson := range situation.lessons {
-			if n := len(lesson.exercises); n < 5 || n > 8 {
-				t.Errorf("%s/%s: упражнений %d, ждали от 5 до 8", situation.slug, lesson.titleRU, n)
+			// До восьми своих упражнений и до двух на слух в конце.
+			if n := len(lesson.exercises); n < 5 || n > 10 {
+				t.Errorf("%s/%s: упражнений %d, ждали от 5 до 10", situation.slug, lesson.titleRU, n)
 			}
 			seen := map[string]bool{}
 			for _, exercise := range lesson.exercises {
@@ -42,7 +45,7 @@ func checkExercise(t *testing.T, id string, e courseExercise) {
 	switch e.kind {
 	case "translate":
 		t.Errorf("%s: печатать перевод больше не нужно", id)
-	case "choice":
+	case "choice", "listen_choice":
 		count := 0
 		for _, option := range e.options {
 			if option == e.answer {
@@ -62,7 +65,7 @@ func checkExercise(t *testing.T, id string, e courseExercise) {
 			}
 			unique[option] = true
 		}
-	case "assemble":
+	case "assemble", "listen_assemble":
 		checkAssembleKey(t, id, e)
 	case "dialogue":
 		checkDialogueKey(t, id, e)
@@ -192,5 +195,55 @@ func checkDialogueKey(t *testing.T, id string, e courseExercise) {
 	// У ответа из одного слова нет порядка, который можно перепутать.
 	if len(first) > 1 && inOrder(lower, firstLower) {
 		t.Errorf("%s: первый ответ уже лежит в банке по порядку", id)
+	}
+}
+
+func TestListeningExercisesFollowEachLesson(t *testing.T) {
+	for _, situation := range courseStarter {
+		for _, lesson := range situation.lessons {
+			dialogue, listening := false, 0
+			for _, e := range lesson.exercises {
+				if e.kind == "dialogue" {
+					dialogue = true
+				}
+				if e.kind == "listen_choice" || e.kind == "listen_assemble" {
+					listening++
+					if e.audio == "" {
+						t.Errorf("%s/%s: %s без аудио", situation.slug, lesson.titleKK, e.kind)
+					}
+				}
+			}
+			if dialogue && listening > 0 {
+				t.Errorf("%s/%s: аудио в диалоговом уроке", situation.slug, lesson.titleKK)
+			}
+			if !dialogue && listening == 0 {
+				t.Errorf("%s/%s: нет упражнения на слух", situation.slug, lesson.titleKK)
+			}
+		}
+	}
+}
+
+func TestListeningKeysAreRight(t *testing.T) {
+	for _, situation := range courseStarter {
+		for _, lesson := range situation.lessons {
+			for _, e := range lesson.exercises {
+				if e.kind != "listen_choice" && e.kind != "listen_assemble" {
+					continue
+				}
+				payload, key, err := e.payload()
+				if err != nil {
+					t.Fatal(err)
+				}
+				exercise := domain.Exercise{Kind: e.kind, Answer: key, Payload: []byte(payload)}
+				answer := domain.ExerciseAnswer{OptionID: key}
+				if e.kind == "listen_assemble" {
+					answer = domain.ExerciseAnswer{TileIDs: e.order}
+				}
+				ok, _, err := domain.CheckAnswer(exercise, answer)
+				if err != nil || !ok {
+					t.Errorf("%s/%s: ключ %s не сходится: %v", situation.slug, lesson.titleKK, e.kind, err)
+				}
+			}
+		}
 	}
 }

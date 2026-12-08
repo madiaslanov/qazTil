@@ -91,7 +91,8 @@ func TestSeedCourse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(exercises) != 6 || exercises[0].Kind != domain.ExerciseChoice || exercises[0].Answer == "" {
+	// Шесть упражнений урока и два на слух в конце.
+	if len(exercises) != 8 || exercises[6].Kind != domain.ExerciseListenChoice || exercises[0].Kind != domain.ExerciseChoice || exercises[0].Answer == "" {
 		t.Fatalf("exercises = %+v", exercises)
 	}
 	// Печатать перевод больше не нужно: третье упражнение собирается из слов.

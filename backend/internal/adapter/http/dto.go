@@ -138,9 +138,12 @@ type ExerciseItemResponse struct {
 type ExerciseResponse struct {
 	ID       int64  `json:"id" example:"1"`
 	LessonID int64  `json:"lesson_id" example:"1"`
-	Kind     string `json:"kind" example:"choice" enums:"choice,translate,match,assemble,dialogue"`
+	Kind     string `json:"kind" example:"choice" enums:"choice,translate,match,assemble,dialogue,listen_choice,listen_assemble"`
 	Position int    `json:"position" example:"1"`
-	Prompt   string `json:"prompt,omitempty" example:"Спасибо"`
+	// Audio is the Kazakh line a listening exercise plays via GET /tts; the
+	// client keeps it hidden until the learner taps «Показать текст».
+	Audio  string `json:"audio,omitempty" example:"Мәзір беріңізші"`
+	Prompt string `json:"prompt,omitempty" example:"Спасибо"`
 	// Speaker and Hint belong to a dialogue: the prompt is the other speaker's
 	// line, the hint is its Russian meaning.
 	Speaker string `json:"speaker,omitempty" example:"Даяшы"`
@@ -177,7 +180,7 @@ type LessonDetailResponse struct {
 // calls for. Only the fields of that kind are read.
 type ExerciseAnswerRequest struct {
 	// Kind is optional: it only documents what the client meant to send.
-	Kind string `json:"kind,omitempty" example:"choice" enums:"choice,translate,match,assemble,dialogue"`
+	Kind string `json:"kind,omitempty" example:"choice" enums:"choice,translate,match,assemble,dialogue,listen_choice,listen_assemble"`
 	// Answer is the typed line of a translate exercise.
 	Answer string `json:"answer,omitempty" example:"Рақмет"`
 	// OptionID is the picked option of a choice exercise.

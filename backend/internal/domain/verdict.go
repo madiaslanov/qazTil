@@ -67,7 +67,7 @@ func Judge(exercise Exercise, answer ExerciseAnswer) (Judgement, error) {
 		if out.Verdict != VerdictCorrect {
 			out.Diff = diff(splitRunes(got), splitRunes(want), "")
 		}
-	case ExerciseAssemble, ExerciseDialogue:
+	case ExerciseAssemble, ExerciseListenAssemble, ExerciseDialogue:
 		got := tileWords(exercise, answer.TileIDs)
 		want, ok := closestVariant(exercise, got)
 		if !ok {
@@ -153,7 +153,7 @@ func tileWords(exercise Exercise, ids []string) []string {
 func closestVariant(exercise Exercise, got []string) ([]string, bool) {
 	var variants [][]string
 	switch exercise.Kind {
-	case ExerciseAssemble:
+	case ExerciseAssemble, ExerciseListenAssemble:
 		var order []string
 		if err := json.Unmarshal([]byte(exercise.Answer), &order); err != nil {
 			return nil, false

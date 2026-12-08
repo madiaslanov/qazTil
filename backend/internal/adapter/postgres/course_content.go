@@ -280,7 +280,109 @@ func fillScene(e *courseExercise, pool []string) {
 	}
 }
 
-func init() { buildScenes() }
+// addListening дописывает в конец каждого урока (кроме диалогов) два
+// упражнения на слух, собранные из того, что в уроке уже есть:
+//   - listen_choice: звучит казахская фраза из первого выбора урока, ученик
+//     выбирает её перевод среди переводов других фраз той же ситуации;
+//   - listen_assemble: звучит фраза первой сборки, ученик собирает её из тех же
+//     плиток.
+//
+// Новых казахских фраз здесь нет, поэтому и ошибок в языке не добавляется.
+// Упражнения встают в конец, и позиции прежних не сдвигаются: синхронизация
+// курса сохраняет ответы учеников.
+func addListening() {
+	for s := range courseStarter {
+		situation := &courseStarter[s]
+		// Переводы всех фраз выбора в ситуации: из них берутся неверные варианты.
+		var meanings []string
+		seen := map[string]bool{}
+		for _, lesson := range situation.lessons {
+			for _, e := range lesson.exercises {
+				if e.kind == "choice" && !seen[e.prompt] {
+					seen[e.prompt] = true
+					meanings = append(meanings, e.prompt)
+				}
+			}
+		}
+		for l := range situation.lessons {
+			lesson := &situation.lessons[l]
+			var heard, built *courseExercise
+			for i := range lesson.exercises {
+				e := &lesson.exercises[i]
+				if e.kind == "dialogue" {
+					heard, built = nil, nil
+					break
+				}
+				if e.kind == "choice" && heard == nil {
+					heard = e
+				}
+				if e.kind == "assemble" && built == nil {
+					built = e
+				}
+			}
+			var extra []courseExercise
+			if heard != nil {
+				if item, ok := listenChoice(heard.answer, heard.prompt, meanings); ok {
+					extra = append(extra, item)
+				}
+			}
+			if built != nil {
+				extra = append(extra, listenAssemble(*built))
+			}
+			lesson.exercises = append(lesson.exercises, extra...)
+		}
+	}
+}
+
+// listenChoice — «послушай и выбери перевод»: два неверных перевода из той же
+// ситуации, выбранные стабильно по фразе.
+func listenChoice(kk, ru string, meanings []string) (courseExercise, bool) {
+	var pool []string
+	for _, meaning := range meanings {
+		if meaning != ru {
+			pool = append(pool, meaning)
+		}
+	}
+	if len(pool) < 2 {
+		return courseExercise{}, false
+	}
+	var wrong []string
+	for picked := 0; picked < 2; picked++ {
+		at := spin(kk+strings.Repeat("~", picked)) % len(pool)
+		wrong = append(wrong, pool[at])
+		pool = append(pool[:at], pool[at+1:]...)
+	}
+	return courseExercise{
+		kind: "listen_choice", prompt: "Послушай и выбери перевод",
+		answer: ru, options: placeAnswer(kk, ru, wrong), audio: kk,
+	}, true
+}
+
+// listenAssemble — «послушай и собери» из плиток сборки, но без русской фразы.
+func listenAssemble(built courseExercise) courseExercise {
+	text := map[string]string{}
+	for _, tile := range built.tiles {
+		text[tile.id] = tile.text
+	}
+	words := make([]string, 0, len(built.order))
+	for _, id := range built.order {
+		words = append(words, text[id])
+	}
+	line := strings.Join(words, " ")
+	if runes := []rune(line); len(runes) > 0 {
+		line = strings.ToUpper(string(runes[0])) + string(runes[1:])
+	}
+	return courseExercise{
+		kind: "listen_assemble", prompt: "Послушай и собери фразу",
+		tiles: append([]seedItem{}, built.tiles...), order: append([]string{}, built.order...),
+		audio: line,
+	}
+}
+
+func init() {
+	buildScenes()
+	addListening()
+}
 
 // Путь идёт от A0 к A1: сначала бытовые ситуации, затем работа и учёба.
 var courseLife = []courseSituation{

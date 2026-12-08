@@ -264,6 +264,12 @@ func toExercise(item domain.Exercise) ExerciseResponse {
 		out.PairsRight = toItems(payload.PairsRight)
 	case domain.ExerciseAssemble:
 		out.Tiles = toItems(payload.Tiles)
+	case domain.ExerciseListenChoice:
+		out.Options = toItems(payload.Options)
+		out.Audio = payload.Audio
+	case domain.ExerciseListenAssemble:
+		out.Tiles = toItems(payload.Tiles)
+		out.Audio = payload.Audio
 	}
 	return out
 }

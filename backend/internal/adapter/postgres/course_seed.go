@@ -44,14 +44,19 @@ type courseExercise struct {
 	help     string
 	replies  []string
 	variants [][]string
+	// audio is the Kazakh line a listening exercise plays aloud.
+	audio string
 }
 
 // payload builds the client-visible part and the stored key for one exercise.
 func (e courseExercise) payload() (string, string, error) {
 	out := map[string]any{}
 	key := e.answer
+	if e.audio != "" {
+		out["audio"] = e.audio
+	}
 	switch e.kind {
-	case "choice":
+	case "choice", "listen_choice":
 		if len(e.options) > 0 && len(e.pairsLeft) == 0 {
 			items := make([]seedItem, 0, len(e.options))
 			for i, text := range e.options {
@@ -75,7 +80,7 @@ func (e courseExercise) payload() (string, string, error) {
 			return "", "", err
 		}
 		key = string(raw)
-	case "assemble", "dialogue":
+	case "assemble", "listen_assemble", "dialogue":
 		out["tiles"] = jsonItems(e.tiles)
 		order := any(e.order)
 		if e.kind == "dialogue" {
