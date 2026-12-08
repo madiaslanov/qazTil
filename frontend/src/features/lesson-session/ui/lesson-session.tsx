@@ -5,7 +5,15 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Lightbulb } from "lucide-react";
 
-import type { Exercise, MatchExercise } from "@/entities/exercise";
+import {
+  AnswerFeedback,
+  AnswerTile,
+  ListenCard,
+  MatchBoard,
+  PhraseBuilder,
+  type Exercise,
+  type MatchExercise,
+} from "@/entities/exercise";
 import { profileQueries } from "@/entities/learner";
 import type { Lesson } from "@/entities/lesson";
 import { cn } from "@/shared/lib/cn";
@@ -16,14 +24,9 @@ import {
   type LessonMistake,
   type LessonSummary,
 } from "../model/use-lesson-session";
-import { AnswerFeedback } from "./answer-feedback";
-import { AnswerTile } from "./answer-tile";
 import { DialogueChat, DialogueHelp } from "./dialogue-chat";
 import { LessonHeader } from "./lesson-header";
-import { ListenCard } from "./listen-card";
 import { LivesOut } from "./lives-out";
-import { MatchBoard } from "./match-board";
-import { PhraseBuilder } from "./phrase-builder";
 
 const voiceNames = { amira: "Амира", madi: "Мади" } as const;
 

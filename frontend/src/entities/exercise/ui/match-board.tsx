@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { MatchExercise } from "@/entities/exercise";
+import type { MatchExercise } from "../model/types";
 import { cn } from "@/shared/lib/cn";
 
 type Side = "left" | "right";

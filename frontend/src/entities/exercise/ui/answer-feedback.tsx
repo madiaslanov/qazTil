@@ -2,7 +2,7 @@
 
 import { Check, X } from "lucide-react";
 
-import type { DiffPart, Verdict } from "@/entities/exercise";
+import type { DiffPart, Verdict } from "../model/types";
 import { cn } from "@/shared/lib/cn";
 import { capitalize } from "@/shared/lib/text";
 import { Button, SpeakButton } from "@/shared/ui";

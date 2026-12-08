@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExerciseItem } from "@/entities/exercise";
+import type { ExerciseItem } from "../model/types";
 
 import { capitalize } from "@/shared/lib/text";
 
