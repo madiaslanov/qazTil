@@ -472,6 +472,82 @@
                 }
             }
         },
+        "/me/activity": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Дни в часовом поясе ученика, от старых к новым, пустые дни с нулями.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "progress"
+                ],
+                "summary": "Активность по дням: календарь страйка и XP за неделю",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Сколько дней (по умолчанию 35, максимум 120)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Activity"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/me/lives/earn": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Нужно 8 верных из 10 последних ответов в повторении после прошлой такой жизни; не чаще раза в 30 минут.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "profile"
+                ],
+                "summary": "Вернуть жизнь за практику",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/StatsResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "lives_full или practice_needed",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "too_soon",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/me/profile": {
             "get": {
                 "security": [
@@ -792,6 +868,178 @@
                 }
             }
         },
+        "/review/answers": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Верный ответ (и «почти») поднимает карточку в следующую коробку, неверный возвращает в первую.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "review"
+                ],
+                "summary": "Ответ на карточку повторения",
+                "parameters": [
+                    {
+                        "description": "Ответ",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ReviewAnswerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReviewAnswer"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/review/due": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Ошибки и «почти» из уроков и слова из словаря по коробкам Лейтнера (1 → 3 → 7 → 14 → 30 дней). Без жизней и без XP.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "review"
+                ],
+                "summary": "Карточки повторения, которые пора повторить",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Сколько карточек (по умолчанию 10)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReviewDue"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/review/words": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Слова, которых нет в ответе, — новые.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "review"
+                ],
+                "summary": "Статусы слов словаря: учу / знаю",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/WordStatus"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "review"
+                ],
+                "summary": "Добавить слово из словаря в повторение",
+                "parameters": [
+                    {
+                        "description": "Слово",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ReviewWordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReviewItem"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/situations": {
             "get": {
                 "produces": [
@@ -934,6 +1182,12 @@
                         "type": "string",
                         "description": "Голос",
                         "name": "voice",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "Скорость: 1 или 0.75 (по умолчанию из профиля)",
+                        "name": "rate",
                         "in": "query"
                     }
                 ],
@@ -1279,6 +1533,29 @@
         }
     },
     "definitions": {
+        "Activity": {
+            "type": "object",
+            "properties": {
+                "best_streak": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "current_streak": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/DayActivity"
+                    }
+                },
+                "goal_xp": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
         "AnswerRequest": {
             "type": "object",
             "properties": {
@@ -1367,6 +1644,41 @@
                 }
             }
         },
+        "DayActivity": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "example": "2026-12-09"
+                },
+                "lessons": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "xp": {
+                    "type": "integer",
+                    "example": 15
+                }
+            }
+        },
+        "DiffPart": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "enum": [
+                        "same",
+                        "missing",
+                        "extra"
+                    ],
+                    "example": "missing"
+                },
+                "text": {
+                    "type": "string",
+                    "example": "қ"
+                }
+            }
+        },
         "ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1388,6 +1700,11 @@
                     "type": "string",
                     "example": "Рақмет"
                 },
+                "hint_used": {
+                    "description": "HintUsed: the learner opened a hint; a right answer then earns half XP.",
+                    "type": "boolean",
+                    "example": false
+                },
                 "kind": {
                     "description": "Kind is optional: it only documents what the client meant to send.",
                     "type": "string",
@@ -1396,7 +1713,9 @@
                         "translate",
                         "match",
                         "assemble",
-                        "dialogue"
+                        "dialogue",
+                        "listen_choice",
+                        "listen_assemble"
                     ],
                     "example": "choice"
                 },
@@ -1428,8 +1747,16 @@
             "type": "object",
             "properties": {
                 "correct": {
+                    "description": "Correct is true for a right and for a near answer: both keep the life.",
                     "type": "boolean",
                     "example": true
+                },
+                "diff": {
+                    "description": "Diff compares the learner's answer with Expected piece by piece; empty\nfor a picked option or matched pairs.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/DiffPart"
+                    }
                 },
                 "expected": {
                     "type": "string",
@@ -1467,6 +1794,16 @@
                     "type": "boolean",
                     "example": false
                 },
+                "verdict": {
+                    "description": "Verdict: correct, near (case, a simplified Kazakh letter, one typo or\ntwo neighbouring words swapped) or wrong.",
+                    "type": "string",
+                    "enum": [
+                        "correct",
+                        "near",
+                        "wrong"
+                    ],
+                    "example": "near"
+                },
                 "xp_earned": {
                     "description": "XPEarned is what this single answer added, not the running total.",
                     "type": "integer",
@@ -1490,6 +1827,11 @@
         "ExerciseResponse": {
             "type": "object",
             "properties": {
+                "audio": {
+                    "description": "Audio is the Kazakh line a listening exercise plays via GET /tts; the\nclient keeps it hidden until the learner taps «Показать текст».",
+                    "type": "string",
+                    "example": "Мәзір беріңізші"
+                },
                 "goal": {
                     "description": "Goal says what to say, Help is an optional nudge for a harder turn.",
                     "type": "string",
@@ -1514,7 +1856,9 @@
                         "translate",
                         "match",
                         "assemble",
-                        "dialogue"
+                        "dialogue",
+                        "listen_choice",
+                        "listen_assemble"
                     ],
                     "example": "choice"
                 },
@@ -1614,7 +1958,8 @@
                     "type": "string",
                     "enum": [
                         "completed",
-                        "current"
+                        "current",
+                        "open"
                     ],
                     "example": "current"
                 },
@@ -1715,11 +2060,13 @@
                     "example": 1
                 },
                 "state": {
+                    "description": "State: open is an optional intro lesson that does not block the path.",
                     "type": "string",
                     "enum": [
                         "completed",
                         "current",
-                        "locked"
+                        "locked",
+                        "open"
                     ],
                     "example": "current"
                 },
@@ -1762,6 +2109,11 @@
                     "type": "integer",
                     "example": 1
                 },
+                "intro": {
+                    "description": "Intro is the starting module: letters and greetings.",
+                    "type": "boolean",
+                    "example": false
+                },
                 "lesson_count": {
                     "type": "integer",
                     "example": 2
@@ -1790,9 +2142,39 @@
                 }
             }
         },
+        "Practice": {
+            "type": "object",
+            "properties": {
+                "can_earn_life": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "correct": {
+                    "type": "integer",
+                    "example": 7
+                },
+                "needed": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 9
+                },
+                "window": {
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
         "ProfileResponse": {
             "type": "object",
             "properties": {
+                "autoplay": {
+                    "description": "Autoplay reads an exercise prompt aloud when it opens.",
+                    "type": "boolean",
+                    "example": false
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -1850,6 +2232,15 @@
                     "type": "boolean",
                     "example": true
                 },
+                "speech_rate": {
+                    "description": "SpeechRate is how fast phrases are read: 1 or 0.75.",
+                    "type": "number",
+                    "enum": [
+                        1,
+                        0.75
+                    ],
+                    "example": 1
+                },
                 "streak": {
                     "type": "integer",
                     "example": 3
@@ -1866,6 +2257,11 @@
                             "$ref": "#/definitions/DailyResponse"
                         }
                     ]
+                },
+                "ui_sounds": {
+                    "description": "UISounds plays short sounds for right and wrong answers.",
+                    "type": "boolean",
+                    "example": true
                 },
                 "voice": {
                     "description": "Voice reads Kazakh phrases aloud in lessons.",
@@ -1885,6 +2281,10 @@
         "ProfileUpdateRequest": {
             "type": "object",
             "properties": {
+                "autoplay": {
+                    "type": "boolean",
+                    "example": true
+                },
                 "daily_goal": {
                     "type": "integer",
                     "example": 15
@@ -1910,6 +2310,18 @@
                         "life"
                     ],
                     "example": "work"
+                },
+                "speech_rate": {
+                    "type": "number",
+                    "enum": [
+                        1,
+                        0.75
+                    ],
+                    "example": 0.75
+                },
+                "ui_sounds": {
+                    "type": "boolean",
+                    "example": false
                 },
                 "voice": {
                     "type": "string",
@@ -2030,6 +2442,163 @@
                 "password": {
                     "type": "string",
                     "example": "qazaqtili2026"
+                }
+            }
+        },
+        "ReviewAnswer": {
+            "type": "object",
+            "properties": {
+                "box": {
+                    "description": "Box and DueAt are where the card went after this answer.",
+                    "type": "integer",
+                    "example": 2
+                },
+                "correct": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "diff": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/DiffPart"
+                    }
+                },
+                "due_at": {
+                    "type": "string"
+                },
+                "expected": {
+                    "type": "string",
+                    "example": "Рақмет"
+                },
+                "practice": {
+                    "$ref": "#/definitions/Practice"
+                },
+                "verdict": {
+                    "type": "string",
+                    "enum": [
+                        "correct",
+                        "near",
+                        "wrong"
+                    ],
+                    "example": "correct"
+                }
+            }
+        },
+        "ReviewAnswerRequest": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string"
+                },
+                "item_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "option_id": {
+                    "type": "string",
+                    "example": "w3"
+                },
+                "pairs": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "tile_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "ReviewCard": {
+            "type": "object",
+            "properties": {
+                "box": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "exercise": {
+                    "description": "Exercise is shown like a lesson exercise and answered at /review/answers.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/ExerciseResponse"
+                        }
+                    ]
+                },
+                "item_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "source": {
+                    "description": "Source: mistake and near come from lessons, word from the dictionary.",
+                    "type": "string",
+                    "enum": [
+                        "mistake",
+                        "near",
+                        "word"
+                    ],
+                    "example": "mistake"
+                }
+            }
+        },
+        "ReviewDue": {
+            "type": "object",
+            "properties": {
+                "cards": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReviewCard"
+                    }
+                },
+                "due_count": {
+                    "description": "DueCount is everything due now, more than one session may hold.",
+                    "type": "integer",
+                    "example": 14
+                },
+                "practice": {
+                    "$ref": "#/definitions/Practice"
+                }
+            }
+        },
+        "ReviewItem": {
+            "type": "object",
+            "properties": {
+                "box": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "due_at": {
+                    "type": "string"
+                },
+                "item_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "learning",
+                        "known"
+                    ],
+                    "example": "learning"
+                },
+                "word_id": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "ReviewWordRequest": {
+            "type": "object",
+            "properties": {
+                "word_id": {
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },
@@ -2379,6 +2948,23 @@
                 "transcription": {
                     "type": "string",
                     "example": "sälem"
+                }
+            }
+        },
+        "WordStatus": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "learning",
+                        "known"
+                    ],
+                    "example": "learning"
+                },
+                "word_id": {
+                    "type": "integer",
+                    "example": 3
                 }
             }
         }
