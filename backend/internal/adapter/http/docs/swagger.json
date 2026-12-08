@@ -388,6 +388,52 @@
                 }
             }
         },
+        "/exercises/{id}/hint": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Убрать один неверный вариант (choice), первая плитка (сборка, диалог) или первая буква (translate). Ответ с подсказкой отправляют с hint_used: true — он даёт половину XP.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "course"
+                ],
+                "summary": "Подсказка к упражнению",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID упражнения",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Hint"
+                        }
+                    },
+                    "400": {
+                        "description": "у типа нет подсказки",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/lessons/{id}": {
             "get": {
                 "description": "Правильный ответ в упражнение не входит. Его возвращает проверка.",
@@ -1912,6 +1958,23 @@
                     "items": {
                         "$ref": "#/definitions/ExerciseItemResponse"
                     }
+                }
+            }
+        },
+        "Hint": {
+            "type": "object",
+            "properties": {
+                "first_letter": {
+                    "type": "string",
+                    "example": "Р"
+                },
+                "first_tile_id": {
+                    "type": "string",
+                    "example": "t3"
+                },
+                "remove_option_id": {
+                    "type": "string",
+                    "example": "o2"
                 }
             }
         },

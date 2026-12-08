@@ -77,3 +77,18 @@ func TestDiffRuns(t *testing.T) {
 		t.Fatalf("diff = %+v", got)
 	}
 }
+
+func TestHintFor(t *testing.T) {
+	ex := assembleExercise(t, []string{"мен", "шай"})
+	if hint, err := HintFor(ex); err != nil || hint.FirstTileID != "a" {
+		t.Fatalf("assemble hint = %+v err=%v", hint, err)
+	}
+	payload, _ := json.Marshal(ExercisePayload{Options: []ExerciseItem{{ID: "o1", Text: "a"}, {ID: "o2", Text: "b"}}})
+	choice := Exercise{Kind: ExerciseChoice, Answer: "o1", Payload: payload}
+	if hint, err := HintFor(choice); err != nil || hint.RemoveOptionID != "o2" {
+		t.Fatalf("choice hint = %+v err=%v", hint, err)
+	}
+	if _, err := HintFor(Exercise{Kind: ExerciseMatch}); err == nil {
+		t.Fatal("match must have no hint")
+	}
+}

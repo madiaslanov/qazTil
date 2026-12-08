@@ -271,3 +271,46 @@ func diff(got, want []string, sep string) []DiffPart {
 	}
 	return parts
 }
+
+// Hint reveals one small piece of the answer: a wrong option to drop for a
+// choice, the first tile for tiles, the first letter for typed text. Taking
+// it halves the XP of a right answer (hint_used).
+type Hint struct {
+	// RemoveOptionID is a wrong option the client may grey out.
+	RemoveOptionID string
+	// FirstTileID is the tile the answer starts with.
+	FirstTileID string
+	// FirstLetter starts a typed answer.
+	FirstLetter string
+}
+
+// HintFor picks the hint for an exercise. Match exercises have none.
+func HintFor(exercise Exercise) (Hint, error) {
+	switch exercise.Kind {
+	case ExerciseChoice, ExerciseListenChoice:
+		payload, err := exercise.DecodePayload()
+		if err != nil {
+			return Hint{}, err
+		}
+		for _, option := range payload.Options {
+			if option.ID != exercise.Answer {
+				return Hint{RemoveOptionID: option.ID}, nil
+			}
+		}
+	case ExerciseAssemble, ExerciseListenAssemble:
+		var order []string
+		if err := json.Unmarshal([]byte(exercise.Answer), &order); err == nil && len(order) > 0 {
+			return Hint{FirstTileID: order[0]}, nil
+		}
+	case ExerciseDialogue:
+		var variants [][]string
+		if err := json.Unmarshal([]byte(exercise.Answer), &variants); err == nil && len(variants) > 0 && len(variants[0]) > 0 {
+			return Hint{FirstTileID: variants[0][0]}, nil
+		}
+	case ExerciseTranslate:
+		if runes := []rune(strings.TrimSpace(exercise.Answer)); len(runes) > 0 {
+			return Hint{FirstLetter: string(runes[0])}, nil
+		}
+	}
+	return Hint{}, ErrInvalid
+}

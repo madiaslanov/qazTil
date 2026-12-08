@@ -292,3 +292,32 @@ func toDiff(parts []domain.DiffPart) []DiffPartResponse {
 	}
 	return out
 }
+
+// ExerciseHint godoc
+// @Summary Подсказка к упражнению
+// @Description Убрать один неверный вариант (choice), первая плитка (сборка, диалог) или первая буква (translate). Ответ с подсказкой отправляют с hint_used: true — он даёт половину XP.
+// @Tags course
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID упражнения"
+// @Success 200 {object} HintResponse
+// @Failure 400 {object} ErrorResponse "у типа нет подсказки"
+// @Failure 404 {object} ErrorResponse
+// @Router /exercises/{id}/hint [get]
+func (a *API) ExerciseHint(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	hint, err := a.attempts.Hint(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, HintResponse{
+		RemoveOptionID: hint.RemoveOptionID,
+		FirstTileID:    hint.FirstTileID,
+		FirstLetter:    hint.FirstLetter,
+	})
+}

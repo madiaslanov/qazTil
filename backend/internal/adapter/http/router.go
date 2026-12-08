@@ -141,6 +141,7 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		r.With(api.RequireUser).Get("/lessons/{id}", api.GetLesson)
 		r.Get("/lessons/{id}/exercises", api.ListExercises)
 		r.With(api.RequireUser).Post("/exercises/{id}/answers", api.AnswerExercise)
+		r.With(api.RequireUser).Get("/exercises/{id}/hint", api.ExerciseHint)
 	})
 
 	r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("/swagger/doc.json")))

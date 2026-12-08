@@ -131,6 +131,19 @@ func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, a
 	return result, nil
 }
 
+// Hint reveals one piece of an exercise's answer. The client then sends
+// hint_used with the answer, and a right answer earns half the XP.
+func (s *AttemptService) Hint(ctx context.Context, exerciseID int64) (domain.Hint, error) {
+	if exerciseID <= 0 {
+		return domain.Hint{}, domain.ErrInvalid
+	}
+	exercise, err := s.course.GetExercise(ctx, exerciseID)
+	if err != nil {
+		return domain.Hint{}, err
+	}
+	return domain.HintFor(exercise)
+}
+
 // nextLesson walks the path in its own order — units by position, lessons
 // inside them — and returns the one after the given lesson.
 func (s *AttemptService) nextLesson(ctx context.Context, lessonID int64) (*int64, error) {

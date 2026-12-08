@@ -298,6 +298,18 @@ definitions:
           $ref: '#/definitions/ExerciseItemResponse'
         type: array
     type: object
+  Hint:
+    properties:
+      first_letter:
+        example: Р
+        type: string
+      first_tile_id:
+        example: t3
+        type: string
+      remove_option_id:
+        example: o2
+        type: string
+    type: object
   LessonDetailResponse:
     properties:
       correct:
@@ -1309,6 +1321,37 @@ paths:
       security:
       - BearerAuth: []
       summary: Проверить ответ на упражнение
+      tags:
+      - course
+  /exercises/{id}/hint:
+    get:
+      description: 'Убрать один неверный вариант (choice), первая плитка (сборка,
+        диалог) или первая буква (translate). Ответ с подсказкой отправляют с hint_used:
+        true — он даёт половину XP.'
+      parameters:
+      - description: ID упражнения
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Hint'
+        "400":
+          description: у типа нет подсказки
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Подсказка к упражнению
       tags:
       - course
   /lessons/{id}:

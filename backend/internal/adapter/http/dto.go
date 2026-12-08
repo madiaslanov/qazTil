@@ -437,3 +437,10 @@ type ActivityResponse struct {
 	CurrentStreak int                   `json:"current_streak" example:"3"`
 	BestStreak    int                   `json:"best_streak" example:"7"`
 } // @name Activity
+
+// HintResponse carries one of the fields, by exercise kind.
+type HintResponse struct {
+	RemoveOptionID string `json:"remove_option_id,omitempty" example:"o2"`
+	FirstTileID    string `json:"first_tile_id,omitempty" example:"t3"`
+	FirstLetter    string `json:"first_letter,omitempty" example:"Р"`
+} // @name Hint
