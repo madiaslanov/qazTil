@@ -127,8 +127,10 @@ type courseSituation struct {
 	description string
 	// level is where in the course this unit sits, and topic is the learner
 	// motivation it serves. Both come from the onboarding answers.
-	level   string
-	topic   string
+	level string
+	topic string
+	// intro marks the optional starting module.
+	intro   bool
 	words   []courseWord
 	lessons []courseLesson
 }
@@ -264,15 +266,15 @@ func syncUnit(ctx context.Context, tx *sql.Tx, situationID int64, situation cour
 	switch {
 	case err == sql.ErrNoRows:
 		id, err = insertID(ctx, tx, `
-			INSERT INTO units (situation_id, title_kk, title_ru, description, position, level, topic)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			situationID, situation.titleKK, situation.titleRU, situation.description, position, level, topic)
+			INSERT INTO units (situation_id, title_kk, title_ru, description, position, level, topic, intro)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			situationID, situation.titleKK, situation.titleRU, situation.description, position, level, topic, situation.intro)
 	case err == nil:
 		_, err = tx.ExecContext(ctx, `
 			UPDATE units
-			SET title_kk = $2, title_ru = $3, description = $4, position = $5, level = $6, topic = $7
+			SET title_kk = $2, title_ru = $3, description = $4, position = $5, level = $6, topic = $7, intro = $8
 			WHERE id = $1`,
-			id, situation.titleKK, situation.titleRU, situation.description, position, level, topic)
+			id, situation.titleKK, situation.titleRU, situation.description, position, level, topic, situation.intro)
 	}
 	if err != nil {
 		return 0, fmt.Errorf("seed unit %s: %w", situation.slug, err)
@@ -375,4 +377,5 @@ func syncExercises(ctx context.Context, tx *sql.Tx, lessonID int64, exercises []
 }
 
 // Путь идёт от A0 к A1: сначала бытовые ситуации, затем работа и учёба.
-var courseStarter = append(append([]courseSituation{}, courseLife...), courseWork, courseStudy)
+// Первым идёт вводный модуль: буквы и приветствия.
+var courseStarter = append(append([]courseSituation{courseIntro}, courseLife...), courseWork, courseStudy)

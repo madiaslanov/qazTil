@@ -111,7 +111,7 @@ func main() {
 		usecase.NewProgressService(courseProgress),
 		usecase.NewSituationService(situations),
 		usecase.NewCourseService(course),
-		usecase.NewPathService(course, courseProgress, learner),
+		usecase.NewPathService(course, courseProgress, learner).WithProfiles(profiles),
 		usecase.NewAttemptService(course, learner, courseProgress).WithReview(reviews),
 		usecase.NewAuthService(users, profiles, hasher, tokens),
 		usecase.NewProfileService(users, profiles, learner),

@@ -37,6 +37,9 @@ type Unit struct {
 	Description string
 	Position    int
 	LessonCount int
+	// Intro marks the starting module (letters and greetings). It is optional
+	// for learners who know some Kazakh or have already moved further.
+	Intro bool
 }
 
 // Lesson is an ordered step inside a unit.

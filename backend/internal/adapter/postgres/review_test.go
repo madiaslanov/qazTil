@@ -175,3 +175,64 @@ func TestActivityByLearnerDay(t *testing.T) {
 		t.Fatalf("lesson days = %v err=%v", lessonDays, err)
 	}
 }
+
+func TestIntroModuleIsOptionalPastA0(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	profiles := postgres.NewProfileRepo(db)
+	paths := usecase.NewPathService(postgres.NewCourseRepo(db), postgres.NewCourseProgressRepo(db), postgres.NewLearnerRepo(db)).WithProfiles(profiles)
+	newUser := func(email string, level domain.Level) int64 {
+		t.Helper()
+		var id int64
+		if err := db.QueryRowContext(ctx, `INSERT INTO users (email, password_hash) VALUES ($1, 'x') RETURNING id`, email).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		prefs := domain.DefaultProfilePrefs()
+		prefs.Level = level
+		if err := profiles.Save(ctx, id, prefs); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	firstState := func(path domain.LearningPath) (bool, string) {
+		return path.Units[0].Intro, path.Units[0].Lessons[0].State
+	}
+
+	// Новичок A0 начинает с вводного модуля.
+	fresh, err := paths.Get(ctx, newUser("a0@b.c", domain.LevelA0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if intro, state := firstState(fresh); !intro || state != domain.PathCurrent {
+		t.Fatalf("A0: intro=%v state=%s", intro, state)
+	}
+
+	// A1 — вводный модуль открыт, но текущий урок уже в кафе.
+	a1, err := paths.Get(ctx, newUser("a1@b.c", domain.LevelA1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, state := firstState(a1); state != domain.PathOpen || a1.CurrentLessonID == nil || *a1.CurrentLessonID != a1.Units[1].Lessons[0].ID {
+		t.Fatalf("A1: state=%s current=%v", state, a1.CurrentLessonID)
+	}
+
+	// Ученик A0, прошедший урок кафе до появления модуля, не упирается в него.
+	old := newUser("old@b.c", domain.LevelA0)
+	cafe := fresh.Units[1].Lessons[0].ID
+	if _, err := db.ExecContext(ctx, `INSERT INTO lesson_completions (user_id, lesson_id) VALUES ($1, $2)`, old, cafe); err != nil {
+		t.Fatal(err)
+	}
+	was, err := paths.Get(ctx, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, state := firstState(was); state != domain.PathOpen || *was.CurrentLessonID != was.Units[1].Lessons[1].ID {
+		t.Fatalf("old learner: state=%s current=%v", state, *was.CurrentLessonID)
+	}
+}

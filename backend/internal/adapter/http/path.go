@@ -44,6 +44,7 @@ func toPath(path domain.LearningPath) PathResponse {
 			Description: unit.Description,
 			Position:    unit.Position,
 			LessonCount: unit.LessonCount,
+			Intro:       unit.Intro,
 			Lessons:     make([]PathLessonResponse, 0, len(unit.Lessons)),
 		}
 		for _, lesson := range unit.Lessons {

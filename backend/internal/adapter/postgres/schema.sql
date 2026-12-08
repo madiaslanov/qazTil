@@ -251,3 +251,7 @@ CREATE INDEX IF NOT EXISTS idx_review_answers_user ON review_answers(user_id, cr
 
 -- Когда практика последний раз вернула жизнь: не чаще раза в 30 минут.
 ALTER TABLE learner_stats ADD COLUMN IF NOT EXISTS life_earned_at TIMESTAMPTZ;
+
+-- Вводный модуль (буквы и приветствия): необязателен для тех, кто выбрал
+-- уровень выше A0 или уже прошёл урок дальше по пути.
+ALTER TABLE units ADD COLUMN IF NOT EXISTS intro BOOLEAN NOT NULL DEFAULT false;

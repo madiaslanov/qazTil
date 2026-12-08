@@ -166,7 +166,7 @@ type LessonDetailResponse struct {
 	LessonResponse
 	Exercises []ExerciseResponse `json:"exercises"`
 	// State is completed or current. A locked lesson is answered with 403.
-	State string `json:"state" example:"current" enums:"completed,current"`
+	State string `json:"state" example:"current" enums:"completed,current,open"`
 	// ResumePosition is the 0-based index of the first unanswered exercise.
 	// A completed lesson resumes at zero: it starts over.
 	ResumePosition int `json:"resume_position" example:"2"`
@@ -245,18 +245,21 @@ type PathLessonResponse struct {
 	TitleRU     string `json:"title_ru" example:"Заказ"`
 	Description string `json:"description" example:"Как попросить меню"`
 	Position    int    `json:"position" example:"1"`
-	State       string `json:"state" example:"current" enums:"completed,current,locked"`
+	// State: open is an optional intro lesson that does not block the path.
+	State string `json:"state" example:"current" enums:"completed,current,locked,open"`
 } // @name PathLessonResponse
 
 type PathUnitResponse struct {
-	ID          int64                `json:"id" example:"1"`
-	SituationID int64                `json:"situation_id" example:"1"`
-	TitleKK     string               `json:"title_kk" example:"Дәмхана"`
-	TitleRU     string               `json:"title_ru" example:"В кафе"`
-	Description string               `json:"description" example:"Заказ и счёт"`
-	Position    int                  `json:"position" example:"1"`
-	LessonCount int                  `json:"lesson_count" example:"2"`
-	Lessons     []PathLessonResponse `json:"lessons"`
+	ID          int64  `json:"id" example:"1"`
+	SituationID int64  `json:"situation_id" example:"1"`
+	TitleKK     string `json:"title_kk" example:"Дәмхана"`
+	TitleRU     string `json:"title_ru" example:"В кафе"`
+	Description string `json:"description" example:"Заказ и счёт"`
+	Position    int    `json:"position" example:"1"`
+	LessonCount int    `json:"lesson_count" example:"2"`
+	// Intro is the starting module: letters and greetings.
+	Intro   bool                 `json:"intro" example:"false"`
+	Lessons []PathLessonResponse `json:"lessons"`
 } // @name PathUnitResponse
 
 type PathResponse struct {

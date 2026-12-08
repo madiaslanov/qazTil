@@ -7,6 +7,9 @@ const (
 	PathCurrent = "current"
 	// PathLocked means an earlier lesson is still open.
 	PathLocked = "locked"
+	// PathOpen is an optional lesson not done yet: it can be taken any time
+	// and does not hold the rest of the path back.
+	PathOpen = "open"
 )
 
 // PathLesson is one node on the learning path.
@@ -28,8 +31,9 @@ type LearningPath struct {
 }
 
 // AssemblePath builds units with lesson states from the course outline.
-// Lessons stay locked until every earlier lesson is completed.
-func AssemblePath(units []Unit, lessons []Lesson, completed map[int64]bool) LearningPath {
+// Lessons stay locked until every earlier lesson is completed. Optional
+// lessons never lock anything: until done they are open.
+func AssemblePath(units []Unit, lessons []Lesson, completed, optional map[int64]bool) LearningPath {
 	if completed == nil {
 		completed = map[int64]bool{}
 	}
@@ -45,7 +49,7 @@ func AssemblePath(units []Unit, lessons []Lesson, completed map[int64]bool) Lear
 	var currentID *int64
 	for i := range ordered {
 		id := ordered[i].ID
-		if completed[id] {
+		if completed[id] || optional[id] {
 			continue
 		}
 		currentID = &id
@@ -58,6 +62,8 @@ func AssemblePath(units []Unit, lessons []Lesson, completed map[int64]bool) Lear
 		switch {
 		case completed[lesson.ID]:
 			states[lesson.ID] = PathCompleted
+		case optional[lesson.ID]:
+			states[lesson.ID] = PathOpen
 		case currentID != nil && lesson.ID == *currentID:
 			states[lesson.ID] = PathCurrent
 			passedCurrent = true
