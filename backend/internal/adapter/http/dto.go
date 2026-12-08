@@ -138,9 +138,12 @@ type ExerciseItemResponse struct {
 type ExerciseResponse struct {
 	ID       int64  `json:"id" example:"1"`
 	LessonID int64  `json:"lesson_id" example:"1"`
-	Kind     string `json:"kind" example:"choice" enums:"choice,translate,match,assemble,dialogue"`
+	Kind     string `json:"kind" example:"choice" enums:"choice,translate,match,assemble,dialogue,listen_choice,listen_assemble"`
 	Position int    `json:"position" example:"1"`
-	Prompt   string `json:"prompt,omitempty" example:"Спасибо"`
+	// Audio is the Kazakh line a listening exercise plays via GET /tts; the
+	// client keeps it hidden until the learner taps «Показать текст».
+	Audio  string `json:"audio,omitempty" example:"Мәзір беріңізші"`
+	Prompt string `json:"prompt,omitempty" example:"Спасибо"`
 	// Speaker and Hint belong to a dialogue: the prompt is the other speaker's
 	// line, the hint is its Russian meaning.
 	Speaker string `json:"speaker,omitempty" example:"Даяшы"`
@@ -163,7 +166,7 @@ type LessonDetailResponse struct {
 	LessonResponse
 	Exercises []ExerciseResponse `json:"exercises"`
 	// State is completed or current. A locked lesson is answered with 403.
-	State string `json:"state" example:"current" enums:"completed,current"`
+	State string `json:"state" example:"current" enums:"completed,current,open"`
 	// ResumePosition is the 0-based index of the first unanswered exercise.
 	// A completed lesson resumes at zero: it starts over.
 	ResumePosition int `json:"resume_position" example:"2"`
@@ -177,7 +180,7 @@ type LessonDetailResponse struct {
 // calls for. Only the fields of that kind are read.
 type ExerciseAnswerRequest struct {
 	// Kind is optional: it only documents what the client meant to send.
-	Kind string `json:"kind,omitempty" example:"choice" enums:"choice,translate,match,assemble,dialogue"`
+	Kind string `json:"kind,omitempty" example:"choice" enums:"choice,translate,match,assemble,dialogue,listen_choice,listen_assemble"`
 	// Answer is the typed line of a translate exercise.
 	Answer string `json:"answer,omitempty" example:"Рақмет"`
 	// OptionID is the picked option of a choice exercise.
@@ -186,11 +189,20 @@ type ExerciseAnswerRequest struct {
 	Pairs [][2]string `json:"pairs,omitempty"`
 	// TileIDs are the tiles of an assemble exercise, in the learner's order.
 	TileIDs []string `json:"tile_ids,omitempty"`
+	// HintUsed: the learner opened a hint; a right answer then earns half XP.
+	HintUsed bool `json:"hint_used,omitempty" example:"false"`
 } // @name ExerciseAnswerRequest
 
 type ExerciseAnswerResponse struct {
-	Correct  bool   `json:"correct" example:"true"`
+	// Correct is true for a right and for a near answer: both keep the life.
+	Correct bool `json:"correct" example:"true"`
+	// Verdict: correct, near (case, a simplified Kazakh letter, one typo or
+	// two neighbouring words swapped) or wrong.
+	Verdict  string `json:"verdict" example:"near" enums:"correct,near,wrong"`
 	Expected string `json:"expected" example:"Рақмет"`
+	// Diff compares the learner's answer with Expected piece by piece; empty
+	// for a picked option or matched pairs.
+	Diff []DiffPartResponse `json:"diff"`
 	// Lives left after this answer. A wrong first attempt spends one.
 	Lives    int `json:"lives" example:"4"`
 	MaxLives int `json:"max_lives" example:"5"`
@@ -233,18 +245,21 @@ type PathLessonResponse struct {
 	TitleRU     string `json:"title_ru" example:"Заказ"`
 	Description string `json:"description" example:"Как попросить меню"`
 	Position    int    `json:"position" example:"1"`
-	State       string `json:"state" example:"current" enums:"completed,current,locked"`
+	// State: open is an optional intro lesson that does not block the path.
+	State string `json:"state" example:"current" enums:"completed,current,locked,open"`
 } // @name PathLessonResponse
 
 type PathUnitResponse struct {
-	ID          int64                `json:"id" example:"1"`
-	SituationID int64                `json:"situation_id" example:"1"`
-	TitleKK     string               `json:"title_kk" example:"Дәмхана"`
-	TitleRU     string               `json:"title_ru" example:"В кафе"`
-	Description string               `json:"description" example:"Заказ и счёт"`
-	Position    int                  `json:"position" example:"1"`
-	LessonCount int                  `json:"lesson_count" example:"2"`
-	Lessons     []PathLessonResponse `json:"lessons"`
+	ID          int64  `json:"id" example:"1"`
+	SituationID int64  `json:"situation_id" example:"1"`
+	TitleKK     string `json:"title_kk" example:"Дәмхана"`
+	TitleRU     string `json:"title_ru" example:"В кафе"`
+	Description string `json:"description" example:"Заказ и счёт"`
+	Position    int    `json:"position" example:"1"`
+	LessonCount int    `json:"lesson_count" example:"2"`
+	// Intro is the starting module: letters and greetings.
+	Intro   bool                 `json:"intro" example:"false"`
+	Lessons []PathLessonResponse `json:"lessons"`
 } // @name PathUnitResponse
 
 type PathResponse struct {
@@ -320,15 +335,112 @@ type ProfileResponse struct {
 	Timezone string `json:"timezone" example:"Asia/Almaty"`
 	// Voice reads Kazakh phrases aloud in lessons.
 	Voice string `json:"voice" example:"amira" enums:"madi,amira"`
+	// SpeechRate is how fast phrases are read: 1 or 0.75.
+	SpeechRate float64 `json:"speech_rate" example:"1" enums:"1,0.75"`
+	// Autoplay reads an exercise prompt aloud when it opens.
+	Autoplay bool `json:"autoplay" example:"false"`
+	// UISounds plays short sounds for right and wrong answers.
+	UISounds bool `json:"ui_sounds" example:"true"`
 	// Today is progress against the daily goal. The app reads the profile and
 	// nothing else, so the goal has to travel with it.
 	Today DailyResponse `json:"today"`
 } // @name ProfileResponse
 
 type ProfileUpdateRequest struct {
-	DisplayName *string `json:"display_name,omitempty" example:"Айдана"`
-	DailyGoal   *int    `json:"daily_goal,omitempty" example:"15"`
-	Level       *string `json:"level,omitempty" example:"A1" enums:"A0,A1,A2"`
-	Motivation  *string `json:"motivation,omitempty" example:"work" enums:"work,study,life"`
-	Voice       *string `json:"voice,omitempty" example:"madi" enums:"madi,amira"`
+	DisplayName *string  `json:"display_name,omitempty" example:"Айдана"`
+	DailyGoal   *int     `json:"daily_goal,omitempty" example:"15"`
+	Level       *string  `json:"level,omitempty" example:"A1" enums:"A0,A1,A2"`
+	Motivation  *string  `json:"motivation,omitempty" example:"work" enums:"work,study,life"`
+	Voice       *string  `json:"voice,omitempty" example:"madi" enums:"madi,amira"`
+	SpeechRate  *float64 `json:"speech_rate,omitempty" example:"0.75" enums:"1,0.75"`
+	Autoplay    *bool    `json:"autoplay,omitempty" example:"true"`
+	UISounds    *bool    `json:"ui_sounds,omitempty" example:"false"`
 } // @name ProfileUpdateRequest
+
+// DiffPartResponse is one run of the comparison: same, missing (only in the
+// expected answer) or extra (only in the learner's).
+type DiffPartResponse struct {
+	Op   string `json:"op" example:"missing" enums:"same,missing,extra"`
+	Text string `json:"text" example:"қ"`
+} // @name DiffPart
+
+// PracticeResponse is the learner's review practice since the last earned life.
+type PracticeResponse struct {
+	Correct     int  `json:"correct" example:"7"`
+	Total       int  `json:"total" example:"9"`
+	Needed      int  `json:"needed" example:"8"`
+	Window      int  `json:"window" example:"10"`
+	CanEarnLife bool `json:"can_earn_life" example:"false"`
+} // @name Practice
+
+type ReviewCardResponse struct {
+	ItemID int64 `json:"item_id" example:"12"`
+	// Source: mistake and near come from lessons, word from the dictionary.
+	Source string `json:"source" example:"mistake" enums:"mistake,near,word"`
+	Box    int    `json:"box" example:"1"`
+	// Exercise is shown like a lesson exercise and answered at /review/answers.
+	Exercise ExerciseResponse `json:"exercise"`
+} // @name ReviewCard
+
+type ReviewDueResponse struct {
+	// DueCount is everything due now, more than one session may hold.
+	DueCount int                  `json:"due_count" example:"14"`
+	Cards    []ReviewCardResponse `json:"cards"`
+	Practice PracticeResponse     `json:"practice"`
+} // @name ReviewDue
+
+type ReviewAnswerRequest struct {
+	ItemID   int64       `json:"item_id" example:"12"`
+	Answer   string      `json:"answer,omitempty"`
+	OptionID string      `json:"option_id,omitempty" example:"w3"`
+	Pairs    [][2]string `json:"pairs,omitempty"`
+	TileIDs  []string    `json:"tile_ids,omitempty"`
+} // @name ReviewAnswerRequest
+
+type ReviewAnswerResponse struct {
+	Correct  bool               `json:"correct" example:"true"`
+	Verdict  string             `json:"verdict" example:"correct" enums:"correct,near,wrong"`
+	Expected string             `json:"expected" example:"Рақмет"`
+	Diff     []DiffPartResponse `json:"diff"`
+	// Box and DueAt are where the card went after this answer.
+	Box      int              `json:"box" example:"2"`
+	DueAt    time.Time        `json:"due_at"`
+	Practice PracticeResponse `json:"practice"`
+} // @name ReviewAnswer
+
+type ReviewWordRequest struct {
+	WordID int64 `json:"word_id" example:"3"`
+} // @name ReviewWordRequest
+
+type ReviewItemResponse struct {
+	ItemID int64     `json:"item_id" example:"12"`
+	WordID int64     `json:"word_id" example:"3"`
+	Box    int       `json:"box" example:"1"`
+	Status string    `json:"status" example:"learning" enums:"learning,known"`
+	DueAt  time.Time `json:"due_at"`
+} // @name ReviewItem
+
+type WordStatusResponse struct {
+	WordID int64  `json:"word_id" example:"3"`
+	Status string `json:"status" example:"learning" enums:"learning,known"`
+} // @name WordStatus
+
+type DayActivityResponse struct {
+	Date    string `json:"date" example:"2026-12-09"`
+	XP      int    `json:"xp" example:"15"`
+	Lessons int    `json:"lessons" example:"1"`
+} // @name DayActivity
+
+type ActivityResponse struct {
+	Days          []DayActivityResponse `json:"days"`
+	GoalXP        int                   `json:"goal_xp" example:"10"`
+	CurrentStreak int                   `json:"current_streak" example:"3"`
+	BestStreak    int                   `json:"best_streak" example:"7"`
+} // @name Activity
+
+// HintResponse carries one of the fields, by exercise kind.
+type HintResponse struct {
+	RemoveOptionID string `json:"remove_option_id,omitempty" example:"o2"`
+	FirstTileID    string `json:"first_tile_id,omitempty" example:"t3"`
+	FirstLetter    string `json:"first_letter,omitempty" example:"Р"`
+} // @name Hint

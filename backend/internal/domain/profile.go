@@ -36,6 +36,12 @@ type ProfilePrefs struct {
 	Timezone string
 	// Voice reads Kazakh phrases aloud; the learner picks it in settings.
 	Voice Voice
+	// SpeechRate is how fast phrases are read: 1 or the slower 0.75.
+	SpeechRate float64
+	// Autoplay reads an exercise prompt aloud as soon as it opens.
+	Autoplay bool
+	// UISounds plays short sounds for right and wrong answers.
+	UISounds bool
 	// Onboarded is false while the prefs are only the defaults: the learner
 	// has not chosen a level, a goal or a motivation yet.
 	Onboarded bool
@@ -59,6 +65,8 @@ func DefaultProfilePrefs() ProfilePrefs {
 		Motivation: MotivationLife,
 		Timezone:   DefaultTimezone,
 		Voice:      DefaultVoice,
+		SpeechRate: SpeechRateNormal,
+		UISounds:   true,
 		// Onboarded stays false: these are the values a learner gets before
 		// they have chosen anything.
 	}
@@ -79,6 +87,9 @@ func (p ProfilePrefs) Valid() bool {
 	switch p.Motivation {
 	case MotivationWork, MotivationStudy, MotivationLife:
 	default:
+		return false
+	}
+	if p.SpeechRate != 0 && !ValidSpeechRate(p.SpeechRate) {
 		return false
 	}
 	return p.Voice == "" || p.Voice.Valid()

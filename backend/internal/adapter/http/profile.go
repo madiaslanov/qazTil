@@ -79,6 +79,9 @@ func toProfile(profile domain.Profile) ProfileResponse {
 		Onboarded:    profile.Prefs.Onboarded,
 		Timezone:     profile.Prefs.Timezone,
 		Voice:        string(profile.Prefs.Voice),
+		SpeechRate:   profile.Prefs.SpeechRate,
+		Autoplay:     profile.Prefs.Autoplay,
+		UISounds:     profile.Prefs.UISounds,
 		Today:        stats.Today,
 	}
 }
@@ -112,6 +115,9 @@ func toProfileUpdate(req ProfileUpdateRequest) usecase.ProfileUpdate {
 		voice := domain.Voice(*req.Voice)
 		patch.Voice = &voice
 	}
+	patch.SpeechRate = req.SpeechRate
+	patch.Autoplay = req.Autoplay
+	patch.UISounds = req.UISounds
 	return patch
 }
 

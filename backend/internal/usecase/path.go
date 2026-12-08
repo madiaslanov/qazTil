@@ -12,7 +12,15 @@ type PathService struct {
 	course   domain.CourseRepository
 	progress domain.CourseProgressRepository
 	stats    domain.LearnerStatsRepository
+	profiles domain.ProfileRepository
 	now      func() time.Time
+}
+
+// WithProfiles lets the path read the learner's level: above A0 the intro
+// module is optional.
+func (s *PathService) WithProfiles(profiles domain.ProfileRepository) *PathService {
+	s.profiles = profiles
+	return s
 }
 
 func NewPathService(
@@ -55,7 +63,11 @@ func (s *PathService) Get(ctx context.Context, userID int64) (domain.LearningPat
 			completed[item.LessonID] = true
 		}
 	}
-	path := domain.AssemblePath(units, lessons, completed)
+	optional, err := s.optionalIntro(ctx, userID, units, lessons, completed)
+	if err != nil {
+		return domain.LearningPath{}, err
+	}
+	path := domain.AssemblePath(units, lessons, completed, optional)
 	if path.Units == nil {
 		path.Units = []domain.PathUnit{}
 	}
@@ -125,4 +137,43 @@ func (s *PathService) Lesson(ctx context.Context, userID, lessonID int64) (domai
 		Lives:          stats.Lives,
 		MaxLives:       stats.MaxLives,
 	}, nil
+}
+
+// optionalIntro lists intro lessons that must not hold the path back: for a
+// learner above A0, or one who has already finished a lesson past the intro
+// (everyone who learned before the intro module existed).
+func (s *PathService) optionalIntro(ctx context.Context, userID int64, units []domain.Unit, lessons []domain.Lesson, completed map[int64]bool) (map[int64]bool, error) {
+	intro := map[int64]bool{}
+	for _, unit := range units {
+		if unit.Intro {
+			intro[unit.ID] = true
+		}
+	}
+	if len(intro) == 0 {
+		return nil, nil
+	}
+	skip := false
+	for _, lesson := range lessons {
+		if !intro[lesson.UnitID] && completed[lesson.ID] {
+			skip = true
+			break
+		}
+	}
+	if !skip && s.profiles != nil {
+		prefs, err := s.profiles.Get(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		skip = prefs.Level != domain.LevelA0
+	}
+	if !skip {
+		return nil, nil
+	}
+	out := map[int64]bool{}
+	for _, lesson := range lessons {
+		if intro[lesson.UnitID] {
+			out[lesson.ID] = true
+		}
+	}
+	return out, nil
 }

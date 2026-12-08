@@ -29,6 +29,7 @@ type API struct {
 	auth       *usecase.AuthService
 	profile    *usecase.ProfileService
 	speech     *usecase.SpeechService
+	review     *usecase.ReviewService
 	tokens     domain.TokenIssuer
 	webDir     string
 	origins    []string
@@ -46,6 +47,7 @@ func NewAPI(
 	auth *usecase.AuthService,
 	profile *usecase.ProfileService,
 	speech *usecase.SpeechService,
+	review *usecase.ReviewService,
 	tokens domain.TokenIssuer,
 	webDir string,
 	origins []string,
@@ -62,6 +64,7 @@ func NewAPI(
 		auth:       auth,
 		profile:    profile,
 		speech:     speech,
+		review:     review,
 		tokens:     tokens,
 		webDir:     webDir,
 		origins:    origins,
@@ -84,7 +87,12 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		MaxAge:           300,
 	}))
 
-	r.Get("/health", healthHandler(ready))
+	// /health — живость процесса без базы: им фронт будит уснувший Render,
+	// и он же служит health check. /ready проверяет ещё и базу.
+	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/ready", healthHandler(ready))
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/auth", func(r chi.Router) {
@@ -111,9 +119,16 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 
 		r.With(api.RequireUser).Get("/progress", api.ListProgress)
 		r.With(api.RequireUser).Get("/me/stats", api.Stats)
+		r.With(api.RequireUser).Get("/me/activity", api.Activity)
 		r.With(api.RequireUser).Get("/me/profile", api.GetProfile)
 		r.With(api.RequireUser).Put("/me/profile", api.UpdateProfile)
 		r.With(api.RequireUser).Get("/tts", api.Speak)
+		r.With(api.RequireUser).Post("/me/lives/earn", api.EarnLife)
+
+		r.With(api.RequireUser).Get("/review/due", api.ReviewDue)
+		r.With(api.RequireUser).Post("/review/answers", api.AnswerReview)
+		r.With(api.RequireUser).Post("/review/words", api.AddReviewWord)
+		r.With(api.RequireUser).Get("/review/words", api.ReviewWordStatuses)
 
 		r.Get("/situations", api.ListSituations)
 		r.Get("/situations/{id}", api.GetSituation)
@@ -126,6 +141,7 @@ func NewHandler(api *API, ready func(context.Context) error, webDir string) http
 		r.With(api.RequireUser).Get("/lessons/{id}", api.GetLesson)
 		r.Get("/lessons/{id}/exercises", api.ListExercises)
 		r.With(api.RequireUser).Post("/exercises/{id}/answers", api.AnswerExercise)
+		r.With(api.RequireUser).Get("/exercises/{id}/hint", api.ExerciseHint)
 	})
 
 	r.Get("/swagger/*", httpSwagger.Handler(httpSwagger.URL("/swagger/doc.json")))

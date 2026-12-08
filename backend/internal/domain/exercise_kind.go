@@ -28,6 +28,8 @@ type ExercisePayload struct {
 	// for harder turns: word meanings, never the finished reply.
 	Goal string `json:"goal,omitempty"`
 	Help string `json:"help,omitempty"`
+	// Audio is the Kazakh line a listening exercise plays through /tts.
+	Audio string `json:"audio,omitempty"`
 }
 
 // ExerciseAnswer is a learner's answer in the shape its kind calls for.
@@ -43,7 +45,8 @@ type ExerciseAnswer struct {
 // KnownExerciseKind reports whether the kind is one the course can store.
 func KnownExerciseKind(kind string) bool {
 	switch kind {
-	case ExerciseChoice, ExerciseTranslate, ExerciseMatch, ExerciseAssemble, ExerciseDialogue:
+	case ExerciseChoice, ExerciseTranslate, ExerciseMatch, ExerciseAssemble, ExerciseDialogue,
+		ExerciseListenChoice, ExerciseListenAssemble:
 		return true
 	}
 	return false
@@ -57,7 +60,7 @@ func KnownExerciseKind(kind string) bool {
 // the payload the client receives simply has no room for it.
 func CheckAnswer(exercise Exercise, answer ExerciseAnswer) (bool, string, error) {
 	switch exercise.Kind {
-	case ExerciseChoice:
+	case ExerciseChoice, ExerciseListenChoice:
 		return checkChoice(exercise, answer)
 	case ExerciseTranslate:
 		got, want := normalizeLine(answer.Text), normalizeLine(exercise.Answer)
@@ -67,7 +70,7 @@ func CheckAnswer(exercise Exercise, answer ExerciseAnswer) (bool, string, error)
 		return got == want, exercise.Answer, nil
 	case ExerciseMatch:
 		return checkMatch(exercise, answer)
-	case ExerciseAssemble:
+	case ExerciseAssemble, ExerciseListenAssemble:
 		return checkAssemble(exercise, answer)
 	case ExerciseDialogue:
 		return checkDialogue(exercise, answer)

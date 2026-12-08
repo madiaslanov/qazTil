@@ -1,5 +1,21 @@
 basePath: /api/v1
 definitions:
+  Activity:
+    properties:
+      best_streak:
+        example: 7
+        type: integer
+      current_streak:
+        example: 3
+        type: integer
+      days:
+        items:
+          $ref: '#/definitions/DayActivity'
+        type: array
+      goal_xp:
+        example: 10
+        type: integer
+    type: object
   AnswerRequest:
     properties:
       question_id:
@@ -62,6 +78,31 @@ definitions:
         example: 10
         type: integer
     type: object
+  DayActivity:
+    properties:
+      date:
+        example: "2026-12-09"
+        type: string
+      lessons:
+        example: 1
+        type: integer
+      xp:
+        example: 15
+        type: integer
+    type: object
+  DiffPart:
+    properties:
+      op:
+        enum:
+        - same
+        - missing
+        - extra
+        example: missing
+        type: string
+      text:
+        example: қ
+        type: string
+    type: object
   ErrorResponse:
     properties:
       code:
@@ -77,6 +118,11 @@ definitions:
         description: Answer is the typed line of a translate exercise.
         example: Рақмет
         type: string
+      hint_used:
+        description: 'HintUsed: the learner opened a hint; a right answer then earns
+          half XP.'
+        example: false
+        type: boolean
       kind:
         description: 'Kind is optional: it only documents what the client meant to
           send.'
@@ -86,6 +132,8 @@ definitions:
         - match
         - assemble
         - dialogue
+        - listen_choice
+        - listen_assemble
         example: choice
         type: string
       option_id:
@@ -109,8 +157,17 @@ definitions:
   ExerciseAnswerResponse:
     properties:
       correct:
+        description: 'Correct is true for a right and for a near answer: both keep
+          the life.'
         example: true
         type: boolean
+      diff:
+        description: |-
+          Diff compares the learner's answer with Expected piece by piece; empty
+          for a picked option or matched pairs.
+        items:
+          $ref: '#/definitions/DiffPart'
+        type: array
       expected:
         example: Рақмет
         type: string
@@ -143,6 +200,16 @@ definitions:
         description: StreakIncreased is false when a lesson was already finished today.
         example: false
         type: boolean
+      verdict:
+        description: |-
+          Verdict: correct, near (case, a simplified Kazakh letter, one typo or
+          two neighbouring words swapped) or wrong.
+        enum:
+        - correct
+        - near
+        - wrong
+        example: near
+        type: string
       xp_earned:
         description: XPEarned is what this single answer added, not the running total.
         example: 5
@@ -159,6 +226,12 @@ definitions:
     type: object
   ExerciseResponse:
     properties:
+      audio:
+        description: |-
+          Audio is the Kazakh line a listening exercise plays via GET /tts; the
+          client keeps it hidden until the learner taps «Показать текст».
+        example: Мәзір беріңізші
+        type: string
       goal:
         description: Goal says what to say, Help is an optional nudge for a harder
           turn.
@@ -180,6 +253,8 @@ definitions:
         - match
         - assemble
         - dialogue
+        - listen_choice
+        - listen_assemble
         example: choice
         type: string
       legacy_options:
@@ -223,6 +298,18 @@ definitions:
           $ref: '#/definitions/ExerciseItemResponse'
         type: array
     type: object
+  Hint:
+    properties:
+      first_letter:
+        example: Р
+        type: string
+      first_tile_id:
+        example: t3
+        type: string
+      remove_option_id:
+        example: o2
+        type: string
+    type: object
   LessonDetailResponse:
     properties:
       correct:
@@ -259,6 +346,7 @@ definitions:
         enum:
         - completed
         - current
+        - open
         example: current
         type: string
       title_kk:
@@ -331,10 +419,13 @@ definitions:
         example: 1
         type: integer
       state:
+        description: 'State: open is an optional intro lesson that does not block
+          the path.'
         enum:
         - completed
         - current
         - locked
+        - open
         example: current
         type: string
       title_kk:
@@ -364,6 +455,10 @@ definitions:
       id:
         example: 1
         type: integer
+      intro:
+        description: 'Intro is the starting module: letters and greetings.'
+        example: false
+        type: boolean
       lesson_count:
         example: 2
         type: integer
@@ -384,8 +479,30 @@ definitions:
         example: В кафе
         type: string
     type: object
+  Practice:
+    properties:
+      can_earn_life:
+        example: false
+        type: boolean
+      correct:
+        example: 7
+        type: integer
+      needed:
+        example: 8
+        type: integer
+      total:
+        example: 9
+        type: integer
+      window:
+        example: 10
+        type: integer
+    type: object
   ProfileResponse:
     properties:
+      autoplay:
+        description: Autoplay reads an exercise prompt aloud when it opens.
+        example: false
+        type: boolean
       created_at:
         type: string
       daily_goal:
@@ -431,6 +548,13 @@ definitions:
           learner to the setup screen.
         example: true
         type: boolean
+      speech_rate:
+        description: 'SpeechRate is how fast phrases are read: 1 or 0.75.'
+        enum:
+        - 1
+        - 0.75
+        example: 1
+        type: number
       streak:
         example: 3
         type: integer
@@ -444,6 +568,10 @@ definitions:
         description: |-
           Today is progress against the daily goal. The app reads the profile and
           nothing else, so the goal has to travel with it.
+      ui_sounds:
+        description: UISounds plays short sounds for right and wrong answers.
+        example: true
+        type: boolean
       voice:
         description: Voice reads Kazakh phrases aloud in lessons.
         enum:
@@ -457,6 +585,9 @@ definitions:
     type: object
   ProfileUpdateRequest:
     properties:
+      autoplay:
+        example: true
+        type: boolean
       daily_goal:
         example: 15
         type: integer
@@ -477,6 +608,15 @@ definitions:
         - life
         example: work
         type: string
+      speech_rate:
+        enum:
+        - 1
+        - 0.75
+        example: 0.75
+        type: number
+      ui_sounds:
+        example: false
+        type: boolean
       voice:
         enum:
         - madi
@@ -561,6 +701,115 @@ definitions:
       password:
         example: qazaqtili2026
         type: string
+    type: object
+  ReviewAnswer:
+    properties:
+      box:
+        description: Box and DueAt are where the card went after this answer.
+        example: 2
+        type: integer
+      correct:
+        example: true
+        type: boolean
+      diff:
+        items:
+          $ref: '#/definitions/DiffPart'
+        type: array
+      due_at:
+        type: string
+      expected:
+        example: Рақмет
+        type: string
+      practice:
+        $ref: '#/definitions/Practice'
+      verdict:
+        enum:
+        - correct
+        - near
+        - wrong
+        example: correct
+        type: string
+    type: object
+  ReviewAnswerRequest:
+    properties:
+      answer:
+        type: string
+      item_id:
+        example: 12
+        type: integer
+      option_id:
+        example: w3
+        type: string
+      pairs:
+        items:
+          items:
+            type: string
+          type: array
+        type: array
+      tile_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  ReviewCard:
+    properties:
+      box:
+        example: 1
+        type: integer
+      exercise:
+        allOf:
+        - $ref: '#/definitions/ExerciseResponse'
+        description: Exercise is shown like a lesson exercise and answered at /review/answers.
+      item_id:
+        example: 12
+        type: integer
+      source:
+        description: 'Source: mistake and near come from lessons, word from the dictionary.'
+        enum:
+        - mistake
+        - near
+        - word
+        example: mistake
+        type: string
+    type: object
+  ReviewDue:
+    properties:
+      cards:
+        items:
+          $ref: '#/definitions/ReviewCard'
+        type: array
+      due_count:
+        description: DueCount is everything due now, more than one session may hold.
+        example: 14
+        type: integer
+      practice:
+        $ref: '#/definitions/Practice'
+    type: object
+  ReviewItem:
+    properties:
+      box:
+        example: 1
+        type: integer
+      due_at:
+        type: string
+      item_id:
+        example: 12
+        type: integer
+      status:
+        enum:
+        - learning
+        - known
+        example: learning
+        type: string
+      word_id:
+        example: 3
+        type: integer
+    type: object
+  ReviewWordRequest:
+    properties:
+      word_id:
+        example: 3
+        type: integer
     type: object
   ScoreResponse:
     properties:
@@ -812,6 +1061,18 @@ definitions:
         example: sälem
         type: string
     type: object
+  WordStatus:
+    properties:
+      status:
+        enum:
+        - learning
+        - known
+        example: learning
+        type: string
+      word_id:
+        example: 3
+        type: integer
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -1062,6 +1323,37 @@ paths:
       summary: Проверить ответ на упражнение
       tags:
       - course
+  /exercises/{id}/hint:
+    get:
+      description: 'Убрать один неверный вариант (choice), первая плитка (сборка,
+        диалог) или первая буква (translate). Ответ с подсказкой отправляют с hint_used:
+        true — он даёт половину XP.'
+      parameters:
+      - description: ID упражнения
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Hint'
+        "400":
+          description: у типа нет подсказки
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Подсказка к упражнению
+      tags:
+      - course
   /lessons/{id}:
     get:
       description: Правильный ответ в упражнение не входит. Его возвращает проверка.
@@ -1117,6 +1409,54 @@ paths:
       summary: Упражнения урока
       tags:
       - course
+  /me/activity:
+    get:
+      description: Дни в часовом поясе ученика, от старых к новым, пустые дни с нулями.
+      parameters:
+      - description: Сколько дней (по умолчанию 35, максимум 120)
+        in: query
+        name: days
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Activity'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: 'Активность по дням: календарь страйка и XP за неделю'
+      tags:
+      - progress
+  /me/lives/earn:
+    post:
+      description: Нужно 8 верных из 10 последних ответов в повторении после прошлой
+        такой жизни; не чаще раза в 30 минут.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StatsResponse'
+        "409":
+          description: lives_full или practice_needed
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "429":
+          description: too_soon
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Вернуть жизнь за практику
+      tags:
+      - profile
   /me/profile:
     get:
       produces:
@@ -1321,6 +1661,115 @@ paths:
       summary: Ответить на вопрос
       tags:
       - quizzes
+  /review/answers:
+    post:
+      consumes:
+      - application/json
+      description: Верный ответ (и «почти») поднимает карточку в следующую коробку,
+        неверный возвращает в первую.
+      parameters:
+      - description: Ответ
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ReviewAnswerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewAnswer'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ответ на карточку повторения
+      tags:
+      - review
+  /review/due:
+    get:
+      description: Ошибки и «почти» из уроков и слова из словаря по коробкам Лейтнера
+        (1 → 3 → 7 → 14 → 30 дней). Без жизней и без XP.
+      parameters:
+      - description: Сколько карточек (по умолчанию 10)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewDue'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Карточки повторения, которые пора повторить
+      tags:
+      - review
+  /review/words:
+    get:
+      description: Слова, которых нет в ответе, — новые.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/WordStatus'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: 'Статусы слов словаря: учу / знаю'
+      tags:
+      - review
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Слово
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ReviewWordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewItem'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Добавить слово из словаря в повторение
+      tags:
+      - review
   /situations:
     get:
       produces:
@@ -1410,6 +1859,10 @@ paths:
         in: query
         name: voice
         type: string
+      - description: 'Скорость: 1 или 0.75 (по умолчанию из профиля)'
+        in: query
+        name: rate
+        type: number
       produces:
       - audio/mpeg
       responses:

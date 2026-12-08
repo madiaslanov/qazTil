@@ -19,7 +19,7 @@ func NewCourseRepo(db *sql.DB) *CourseRepo {
 func (r *CourseRepo) ListUnits(ctx context.Context) ([]domain.Unit, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT u.id, u.situation_id, u.title_kk, u.title_ru, u.description, u.position,
-			(SELECT COUNT(*) FROM lessons l WHERE l.unit_id = u.id)
+			(SELECT COUNT(*) FROM lessons l WHERE l.unit_id = u.id), u.intro
 		FROM units u
 		ORDER BY u.position, u.id`)
 	if err != nil {
@@ -41,7 +41,7 @@ func (r *CourseRepo) ListUnits(ctx context.Context) ([]domain.Unit, error) {
 func (r *CourseRepo) GetUnit(ctx context.Context, id int64) (domain.Unit, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT u.id, u.situation_id, u.title_kk, u.title_ru, u.description, u.position,
-			(SELECT COUNT(*) FROM lessons l WHERE l.unit_id = u.id)
+			(SELECT COUNT(*) FROM lessons l WHERE l.unit_id = u.id), u.intro
 		FROM units u
 		WHERE u.id = $1`, id)
 	item, err := scanUnit(row)
@@ -143,7 +143,7 @@ func (r *CourseRepo) GetExercise(ctx context.Context, id int64) (domain.Exercise
 
 func scanUnit(row situationScanner) (domain.Unit, error) {
 	var item domain.Unit
-	err := row.Scan(&item.ID, &item.SituationID, &item.TitleKK, &item.TitleRU, &item.Description, &item.Position, &item.LessonCount)
+	err := row.Scan(&item.ID, &item.SituationID, &item.TitleKK, &item.TitleRU, &item.Description, &item.Position, &item.LessonCount, &item.Intro)
 	return item, err
 }
 

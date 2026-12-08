@@ -171,13 +171,15 @@ func (a *API) AnswerExercise(w http.ResponseWriter, r *http.Request) {
 		OptionID: req.OptionID,
 		Pairs:    req.Pairs,
 		TileIDs:  req.TileIDs,
-	})
+	}, req.HintUsed)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, ExerciseAnswerResponse{
 		Correct:         result.Correct,
+		Verdict:         string(result.Verdict),
+		Diff:            toDiff(result.Diff),
 		Expected:        result.Expected,
 		Lives:           result.Lives,
 		MaxLives:        result.MaxLives,
@@ -262,6 +264,12 @@ func toExercise(item domain.Exercise) ExerciseResponse {
 		out.PairsRight = toItems(payload.PairsRight)
 	case domain.ExerciseAssemble:
 		out.Tiles = toItems(payload.Tiles)
+	case domain.ExerciseListenChoice:
+		out.Options = toItems(payload.Options)
+		out.Audio = payload.Audio
+	case domain.ExerciseListenAssemble:
+		out.Tiles = toItems(payload.Tiles)
+		out.Audio = payload.Audio
 	}
 	return out
 }
@@ -275,4 +283,41 @@ func toItems(items []domain.ExerciseItem) []ExerciseItemResponse {
 		out = append(out, ExerciseItemResponse{ID: item.ID, Text: item.Text})
 	}
 	return out
+}
+
+func toDiff(parts []domain.DiffPart) []DiffPartResponse {
+	out := make([]DiffPartResponse, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, DiffPartResponse{Op: part.Op, Text: part.Text})
+	}
+	return out
+}
+
+// ExerciseHint godoc
+// @Summary Подсказка к упражнению
+// @Description Убрать один неверный вариант (choice), первая плитка (сборка, диалог) или первая буква (translate). Ответ с подсказкой отправляют с hint_used: true — он даёт половину XP.
+// @Tags course
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "ID упражнения"
+// @Success 200 {object} HintResponse
+// @Failure 400 {object} ErrorResponse "у типа нет подсказки"
+// @Failure 404 {object} ErrorResponse
+// @Router /exercises/{id}/hint [get]
+func (a *API) ExerciseHint(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	hint, err := a.attempts.Hint(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, HintResponse{
+		RemoveOptionID: hint.RemoveOptionID,
+		FirstTileID:    hint.FirstTileID,
+		FirstLetter:    hint.FirstLetter,
+	})
 }

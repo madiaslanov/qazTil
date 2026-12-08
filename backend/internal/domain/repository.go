@@ -37,6 +37,10 @@ type ProfileRepository interface {
 	Save(ctx context.Context, userID int64, prefs ProfilePrefs) error
 	// Daily counts what the learner earned inside their own day.
 	Daily(ctx context.Context, userID int64, zone string, now time.Time) (DailyProgress, error)
+	// Activity lists days since `from` (learner's dates) with XP or lessons.
+	Activity(ctx context.Context, userID int64, zone string, from time.Time) ([]DayActivity, error)
+	// LessonDays lists every date the learner finished a lesson.
+	LessonDays(ctx context.Context, userID int64, zone string) ([]string, error)
 }
 
 // QuizRepository stores practice sessions.
@@ -71,7 +75,8 @@ type CourseProgressRepository interface {
 // LearnerStatsRepository stores XP, lives and the streak, and records exercise attempts.
 type LearnerStatsRepository interface {
 	Current(ctx context.Context, userID int64, now time.Time) (LearnerStats, error)
-	Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct bool, now time.Time) error
+	// Apply records one attempt. hintUsed halves the XP of a correct first attempt.
+	Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct, hintUsed bool, now time.Time) error
 }
 
 // CourseRepository stores units, lessons and exercises.

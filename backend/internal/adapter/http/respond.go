@@ -44,6 +44,15 @@ func writeErr(w http.ResponseWriter, err error) {
 		status, message = http.StatusServiceUnavailable, "озвучка недоступна"
 	case errors.Is(err, domain.ErrLocked):
 		status, message = http.StatusForbidden, "урок недоступен"
+	case errors.Is(err, domain.ErrLivesFull):
+		writeJSON(w, http.StatusConflict, ErrorResponse{Error: "жизни и так полные", Code: "lives_full"})
+		return
+	case errors.Is(err, domain.ErrPracticeNeeded):
+		writeJSON(w, http.StatusConflict, ErrorResponse{Error: "нужно 8 верных ответов из 10 в практике", Code: "practice_needed"})
+		return
+	case errors.Is(err, domain.ErrTooSoon):
+		writeJSON(w, http.StatusTooManyRequests, ErrorResponse{Error: "жизнь за практику — не чаще раза в 30 минут", Code: "too_soon"})
+		return
 	case errors.Is(err, domain.ErrNoLives):
 		writeJSON(w, http.StatusConflict, ErrorResponse{Error: "нет жизней", Code: "no_lives"})
 		return

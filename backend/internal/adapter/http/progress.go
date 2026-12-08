@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/madiaslanov/qazTil/internal/domain"
@@ -95,4 +96,38 @@ func toStats(stats domain.LearnerStats) StatsResponse {
 		Streak:       stats.Streak,
 		LastLessonOn: last,
 	}
+}
+
+// Activity godoc
+// @Summary Активность по дням: календарь страйка и XP за неделю
+// @Description Дни в часовом поясе ученика, от старых к новым, пустые дни с нулями.
+// @Tags progress
+// @Produce json
+// @Security BearerAuth
+// @Param days query int false "Сколько дней (по умолчанию 35, максимум 120)"
+// @Success 200 {object} ActivityResponse
+// @Failure 401 {object} ErrorResponse
+// @Router /me/activity [get]
+func (a *API) Activity(w http.ResponseWriter, r *http.Request) {
+	userID, ok := UserID(r.Context())
+	if !ok {
+		writeErr(w, domain.ErrUnauthorized)
+		return
+	}
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	activity, err := a.profile.Activity(r.Context(), userID, days)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := ActivityResponse{
+		GoalXP:        activity.GoalXP,
+		CurrentStreak: activity.CurrentStreak,
+		BestStreak:    activity.BestStreak,
+		Days:          make([]DayActivityResponse, 0, len(activity.Days)),
+	}
+	for _, day := range activity.Days {
+		out.Days = append(out.Days, DayActivityResponse{Date: day.Date, XP: day.XP, Lessons: day.Lessons})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
