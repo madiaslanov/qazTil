@@ -43,3 +43,18 @@ export type ReviewResult = {
 };
 
 export type WordStatus = "new" | "learning" | "known";
+
+/** Полка «коробок памяти»: new — ещё не отвечали, дальше — через сколько дней вернётся. */
+export type ReviewShelf = { key: "new" | "1d" | "3d" | "7d" | "14d"; count: number };
+
+export type ReviewLine = {
+  item_id: number;
+  source: ReviewSource;
+  box: number;
+  due_at: string;
+  kazakh: string;
+  russian: string;
+};
+
+/** GET /review/summary. */
+export type ReviewSummary = { total: number; shelves: ReviewShelf[]; recent: ReviewLine[] };
