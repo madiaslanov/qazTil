@@ -214,3 +214,6 @@ ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS speech_rate DOUBLE PRECISI
 ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS autoplay BOOLEAN NOT NULL DEFAULT false;
 
 ALTER TABLE learner_profiles ADD COLUMN IF NOT EXISTS ui_sounds BOOLEAN NOT NULL DEFAULT true;
+
+-- Подсказка в упражнении: такой верный ответ приносит половину XP.
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS hint_used BOOLEAN NOT NULL DEFAULT false;

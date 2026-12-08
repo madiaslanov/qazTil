@@ -36,7 +36,11 @@ func (s *AttemptService) Stats(ctx context.Context, userID int64) (domain.Learne
 // AttemptResult is what the learner sees after one answer: whether it was
 // right, the line they were after, and the state the answer left them in.
 type AttemptResult struct {
+	// Correct is true for a right answer and for a near one: both keep the
+	// life and earn XP. Verdict tells them apart.
 	Correct      bool
+	Verdict      domain.Verdict
+	Diff         []domain.DiffPart
 	Expected     string
 	Lives        int
 	MaxLives     int
@@ -59,7 +63,7 @@ type AttemptResult struct {
 //
 // The answer arrives in the shape its exercise kind calls for, so a match
 // exercise is never compared as a string.
-func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, answer domain.ExerciseAnswer) (AttemptResult, error) {
+func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, answer domain.ExerciseAnswer, hintUsed bool) (AttemptResult, error) {
 	if userID <= 0 || exerciseID <= 0 {
 		return AttemptResult{}, domain.ErrInvalid
 	}
@@ -67,17 +71,18 @@ func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, a
 	if err != nil {
 		return AttemptResult{}, err
 	}
-	correct, expected, err := domain.CheckAnswer(exercise, answer)
+	judgement, err := domain.Judge(exercise, answer)
 	if err != nil {
 		return AttemptResult{}, err
 	}
+	correct := judgement.Verdict.Accepted()
 	// Read the stats before the answer so the difference afterwards tells us
 	// what this one answer changed, without the repository having to report it.
 	before, err := s.stats.Current(ctx, userID, s.now())
 	if err != nil {
 		return AttemptResult{}, err
 	}
-	if err := s.stats.Apply(ctx, userID, exercise.ID, exercise.LessonID, correct, s.now()); err != nil {
+	if err := s.stats.Apply(ctx, userID, exercise.ID, exercise.LessonID, correct, hintUsed, s.now()); err != nil {
 		return AttemptResult{}, err
 	}
 	after, err := s.stats.Current(ctx, userID, s.now())
@@ -86,7 +91,9 @@ func (s *AttemptService) Answer(ctx context.Context, userID, exerciseID int64, a
 	}
 	result := AttemptResult{
 		Correct:  correct,
-		Expected: expected,
+		Verdict:  judgement.Verdict,
+		Diff:     judgement.Diff,
+		Expected: judgement.Expected,
 		Lives:    after.Lives,
 		MaxLives: after.MaxLives,
 		// Out of lives after a wrong answer means the lesson stops here:

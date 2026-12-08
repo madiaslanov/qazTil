@@ -37,7 +37,7 @@ func (r *LearnerRepo) Current(ctx context.Context, userID int64, now time.Time) 
 	return stats, nil
 }
 
-func (r *LearnerRepo) Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct bool, now time.Time) error {
+func (r *LearnerRepo) Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct, hintUsed bool, now time.Time) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -67,12 +67,14 @@ func (r *LearnerRepo) Apply(ctx context.Context, userID, exerciseID, lessonID in
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO attempts (user_id, exercise_id, correct, created_at)
-		VALUES ($1, $2, $3, $4)`, userID, exerciseID, correct, now.UTC()); err != nil {
+		INSERT INTO attempts (user_id, exercise_id, correct, hint_used, created_at)
+		VALUES ($1, $2, $3, $4, $5)`, userID, exerciseID, correct, hintUsed, now.UTC()); err != nil {
 		return err
 	}
 	if prior == 0 {
-		if correct {
+		if correct && hintUsed {
+			stats = stats.GainXPAmount(domain.XPPerHintedCorrect)
+		} else if correct {
 			stats = stats.GainXP()
 		} else {
 			stats = stats.LoseLife(now)

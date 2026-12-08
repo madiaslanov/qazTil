@@ -186,11 +186,20 @@ type ExerciseAnswerRequest struct {
 	Pairs [][2]string `json:"pairs,omitempty"`
 	// TileIDs are the tiles of an assemble exercise, in the learner's order.
 	TileIDs []string `json:"tile_ids,omitempty"`
+	// HintUsed: the learner opened a hint; a right answer then earns half XP.
+	HintUsed bool `json:"hint_used,omitempty" example:"false"`
 } // @name ExerciseAnswerRequest
 
 type ExerciseAnswerResponse struct {
-	Correct  bool   `json:"correct" example:"true"`
+	// Correct is true for a right and for a near answer: both keep the life.
+	Correct bool `json:"correct" example:"true"`
+	// Verdict: correct, near (case, a simplified Kazakh letter, one typo or
+	// two neighbouring words swapped) or wrong.
+	Verdict  string `json:"verdict" example:"near" enums:"correct,near,wrong"`
 	Expected string `json:"expected" example:"Рақмет"`
+	// Diff compares the learner's answer with Expected piece by piece; empty
+	// for a picked option or matched pairs.
+	Diff []DiffPartResponse `json:"diff"`
 	// Lives left after this answer. A wrong first attempt spends one.
 	Lives    int `json:"lives" example:"4"`
 	MaxLives int `json:"max_lives" example:"5"`
@@ -341,3 +350,10 @@ type ProfileUpdateRequest struct {
 	Autoplay    *bool    `json:"autoplay,omitempty" example:"true"`
 	UISounds    *bool    `json:"ui_sounds,omitempty" example:"false"`
 } // @name ProfileUpdateRequest
+
+// DiffPartResponse is one run of the comparison: same, missing (only in the
+// expected answer) or extra (only in the learner's).
+type DiffPartResponse struct {
+	Op   string `json:"op" example:"missing" enums:"same,missing,extra"`
+	Text string `json:"text" example:"қ"`
+} // @name DiffPart

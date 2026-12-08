@@ -71,7 +71,8 @@ type CourseProgressRepository interface {
 // LearnerStatsRepository stores XP, lives and the streak, and records exercise attempts.
 type LearnerStatsRepository interface {
 	Current(ctx context.Context, userID int64, now time.Time) (LearnerStats, error)
-	Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct bool, now time.Time) error
+	// Apply records one attempt. hintUsed halves the XP of a correct first attempt.
+	Apply(ctx context.Context, userID, exerciseID, lessonID int64, correct, hintUsed bool, now time.Time) error
 }
 
 // CourseRepository stores units, lessons and exercises.

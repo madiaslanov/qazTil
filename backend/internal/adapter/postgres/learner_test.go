@@ -43,7 +43,7 @@ func TestAttemptsDriveProgressAndLives(t *testing.T) {
 
 	learner := postgres.NewLearnerRepo(db)
 	now := time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC)
-	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, false, now); err != nil {
+	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, false, false, now); err != nil {
 		t.Fatal(err)
 	}
 	stats, err := learner.Current(ctx, userID, now)
@@ -53,7 +53,7 @@ func TestAttemptsDriveProgressAndLives(t *testing.T) {
 	if stats.Lives != 4 || stats.XP != 0 || stats.NextLifeAt == nil || !stats.NextLifeAt.Equal(now.Add(domain.LifeRecovery)) {
 		t.Fatalf("after first miss = %+v", stats)
 	}
-	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, false, now.Add(time.Minute)); err != nil {
+	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, false, false, now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	stats, err = learner.Current(ctx, userID, now.Add(time.Minute))
@@ -64,13 +64,13 @@ func TestAttemptsDriveProgressAndLives(t *testing.T) {
 	// Размер урока зависит от сида, поэтому отвечаем на все остальные упражнения.
 	n := len(exercises)
 	for _, exercise := range exercises[1:] {
-		if err := learner.Apply(ctx, userID, exercise.ID, exercise.LessonID, true, now); err != nil {
+		if err := learner.Apply(ctx, userID, exercise.ID, exercise.LessonID, true, false, now); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// The first exercise already has an attempt, so a later correct answer adds no XP,
 	// but it does count as a correct exercise and finishes the lesson.
-	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, true, now); err != nil {
+	if err := learner.Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, true, false, now); err != nil {
 		t.Fatal(err)
 	}
 	stats, err = learner.Current(ctx, userID, now)
@@ -141,7 +141,7 @@ func TestNoLivesRejectsTheAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = postgres.NewLearnerRepo(db).Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, true, time.Now().UTC())
+	err = postgres.NewLearnerRepo(db).Apply(ctx, userID, exercises[0].ID, exercises[0].LessonID, true, false, time.Now().UTC())
 	if !errors.Is(err, domain.ErrNoLives) {
 		t.Fatalf("err = %v", err)
 	}
@@ -151,5 +151,39 @@ func TestNoLivesRejectsTheAttempt(t *testing.T) {
 	}
 	if attempts != 0 {
 		t.Fatalf("attempts = %d", attempts)
+	}
+}
+
+func TestHintHalvesXP(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := postgres.SeedCourse(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var userID, exerciseID, lessonID int64
+	if err := db.QueryRowContext(ctx, `INSERT INTO users (email, password_hash) VALUES ('hint@b.c', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT id, lesson_id FROM exercises ORDER BY id LIMIT 1`).Scan(&exerciseID, &lessonID); err != nil {
+		t.Fatal(err)
+	}
+	learner := postgres.NewLearnerRepo(db)
+	now := time.Now().UTC()
+	if err := learner.Apply(ctx, userID, exerciseID, lessonID, true, true, now); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := learner.Current(ctx, userID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.XP != domain.XPPerHintedCorrect {
+		t.Fatalf("xp = %d, want %d", stats.XP, domain.XPPerHintedCorrect)
+	}
+	var hinted bool
+	if err := db.QueryRowContext(ctx, `SELECT hint_used FROM attempts WHERE user_id = $1`, userID).Scan(&hinted); err != nil || !hinted {
+		t.Fatalf("hint_used = %v err=%v", hinted, err)
 	}
 }

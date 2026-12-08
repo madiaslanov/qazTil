@@ -9,6 +9,8 @@ const (
 	LifeRecovery = 30 * time.Minute
 	// XPPerFirstCorrect is awarded only for a correct first attempt.
 	XPPerFirstCorrect = 5
+	// XPPerHintedCorrect is half the reward: the learner took a hint.
+	XPPerHintedCorrect = 2
 	// DefaultTimezone measures a learner's day when they have not set one.
 	DefaultTimezone = "Asia/Almaty"
 )
@@ -65,7 +67,12 @@ func (s LearnerStats) LoseLife(now time.Time) LearnerStats {
 
 // GainXP adds the reward for a correct first attempt.
 func (s LearnerStats) GainXP() LearnerStats {
-	s.XP += XPPerFirstCorrect
+	return s.GainXPAmount(XPPerFirstCorrect)
+}
+
+// GainXPAmount adds a reward of the given size.
+func (s LearnerStats) GainXPAmount(amount int) LearnerStats {
+	s.XP += amount
 	s.MaxLives = MaxLives
 	return s
 }

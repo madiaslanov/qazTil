@@ -171,13 +171,15 @@ func (a *API) AnswerExercise(w http.ResponseWriter, r *http.Request) {
 		OptionID: req.OptionID,
 		Pairs:    req.Pairs,
 		TileIDs:  req.TileIDs,
-	})
+	}, req.HintUsed)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, ExerciseAnswerResponse{
 		Correct:         result.Correct,
+		Verdict:         string(result.Verdict),
+		Diff:            toDiff(result.Diff),
 		Expected:        result.Expected,
 		Lives:           result.Lives,
 		MaxLives:        result.MaxLives,
@@ -273,6 +275,14 @@ func toItems(items []domain.ExerciseItem) []ExerciseItemResponse {
 	out := make([]ExerciseItemResponse, 0, len(items))
 	for _, item := range items {
 		out = append(out, ExerciseItemResponse{ID: item.ID, Text: item.Text})
+	}
+	return out
+}
+
+func toDiff(parts []domain.DiffPart) []DiffPartResponse {
+	out := make([]DiffPartResponse, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, DiffPartResponse{Op: part.Op, Text: part.Text})
 	}
 	return out
 }

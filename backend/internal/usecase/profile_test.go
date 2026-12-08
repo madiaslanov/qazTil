@@ -21,7 +21,7 @@ func (m *memStatsRepo) Current(_ context.Context, userID int64, _ time.Time) (do
 	return domain.DefaultStats(userID), nil
 }
 
-func (m *memStatsRepo) Apply(context.Context, int64, int64, int64, bool, time.Time) error {
+func (m *memStatsRepo) Apply(context.Context, int64, int64, int64, bool, bool, time.Time) error {
 	return nil
 }
 

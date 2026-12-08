@@ -225,7 +225,7 @@ func TestSeedCourseKeepsFinishedLessonWhenExercisesAreAdded(t *testing.T) {
 	}
 	rows.Close()
 	for _, id := range answered {
-		if err := learner.Apply(ctx, userID, id, lessonID, true, time.Now()); err != nil {
+		if err := learner.Apply(ctx, userID, id, lessonID, true, false, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
