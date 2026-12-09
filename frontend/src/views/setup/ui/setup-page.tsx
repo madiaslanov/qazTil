@@ -107,6 +107,10 @@ function SetupForm(initial: {
       profileApi.update({ level, motivation, daily_goal: dailyGoal }),
     onSuccess: (data) => {
       queryClient.setQueryData(profileQueries.current().queryKey, data);
+      // Новый уровень меняет открытые уроки на пути.
+      for (const key of [["path"], ["progress"], ["lessons"]]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
       router.replace("/learn");
     },
   });

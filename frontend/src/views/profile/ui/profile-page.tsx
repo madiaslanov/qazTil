@@ -56,6 +56,13 @@ export function ProfilePage() {
       // Уже скачанная озвучка сделана прежним голосом или скоростью.
       if (patch.voice || patch.speech_rate) resetSpeech();
       queryClient.setQueryData(profileQueries.current().queryKey, data);
+      // Уровень решает, какие уроки открыты: путь и прогресс надо перечитать,
+      // иначе путь покажет урок открытым, а сервер ответит «закрыт».
+      if (patch.level) {
+        for (const key of [["path"], ["progress"], ["lessons"]]) {
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
+      }
     },
   });
 
